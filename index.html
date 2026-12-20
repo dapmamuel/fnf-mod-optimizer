@@ -192,7 +192,7 @@
                 <input type="checkbox" id="conservar-no-modificados"> Preserve unmodified files
             </label>
             <label class="fila-ajuste">
-                <input type="checkbox" id="compat-astc" disabled> Compatibilidad con ASTC (convertir a PNG optimizado)
+                <input type="checkbox" id="compat-astc" disabled> ASTC compatibility (convert to optimized PNG)
             </label>
             <button id="btn-aplicar-mod" disabled>Apply level to entire mod</button> <!-- Usa el nivel elegido más abajo. -->
             <button id="btn-zip-mod">Download optimized mod ZIP</button> <!-- Siempre visible; avisa si falta algo. -->
@@ -217,21 +217,21 @@
             <label for="velocidad">Speed (microseconds per frame):</label>
             <input type="number" id="velocidad" value="120" min="20" step="10">
 
-            <h2>Contenido del archivo XML:</h2>
+            <h2>XML file contents:</h2>
             <pre id="contenido-xml"></pre>
         </div>
 
         <div class="bloque">
-            <h2>Animación en pantalla:</h2>
+            <h2>Animation on screen:</h2>
             <canvas id="pantalla" width="180" height="180"></canvas>
         </div>
 
-        <!-- TEMA: optimización automática (dividida en dos partes) -->
+        <!-- TEMA: automatic optimization (split into two parts) -->
         <div class="bloque">
             <h2>Automatic optimization:</h2>
             <label for="nivel-optimizacion">Level:</label> <!-- Etiqueta del recorte por porcentaje. -->
             <select id="nivel-optimizacion"> <!-- Avanzado y Patata ya no fijan frames, solo recortan. -->
-                <option value="Basico">BBasic (10%)</option> <!-- Recorte suave. -->
+                <option value="Basico">Basic (10%)</option> <!-- Recorte suave. -->
                 <option value="Bueno">Good (30%)</option> <!-- Recorte medio. -->
                 <option value="Avanzado">Advanced (50%)</option> <!-- Recorte fuerte. -->
                 <option value="Patata">Potato (75%)</option> <!-- Recorte máximo. -->
@@ -250,7 +250,7 @@
             <p id="estado-optimizacion">Choose the level and minimum, then press apply.</p> <!-- Resumen de lo que quedó. -->
         </div>
 
-        <!-- TEMA: galería debajo de la animación -->
+        <!-- TEMA: gallery below the animation -->
         <div class="bloque">
             <h2>Sprites of the atlas:</h2>
             <p>Click the <b>X</b> to remove a sprite; click the <b>+</b> to add it back.</p>
@@ -267,7 +267,7 @@
             <pre id="xml-ligero"></pre>
         </div>
 
-        <!-- TEMA: ajustes finales de optimización -->
+        <!-- TEMA: final optimization settings -->
         <div class="bloque" id="ajustes">
             <h2>Optimization Settings</h2>
             <p>Uncheck a limit to deactivate it, or change its value. Changes are applied instantly.</p>
@@ -355,7 +355,7 @@
             // Decide si un archivo entra; devuelve "" si es seguro o el motivo del rechazo.
             function motivoInseguro(archivo, limiteBytes, etiqueta) {
                 if (archivo.size > limiteBytes) { // Demasiado texto o imagen para el dispositivo.
-                    return etiqueta + " demasiado grande (" + Math.round(archivo.size / 1024 / 1024) + " MB).";
+                    return etiqueta + " too large (" + Math.round(archivo.size / 1024 / 1024) + " MB).";
                 }
                 return ""; // Vacío = se puede procesar.
             }
@@ -417,12 +417,12 @@
                 const documento = parser.parseFromString(textoXml, "application/xml");
 
                 if (documento.querySelector("parsererror")) {
-                    throw new Error("El XML no es válido.");
+                    throw new Error("The XML is not valid.");
                 }
 
                 const atlas = documento.querySelector("TextureAtlas");
                 if (!atlas) {
-                    throw new Error("No se encontró <TextureAtlas>.");
+                    throw new Error("No <TextureAtlas> was found.");
                 }
 
                 cuadrosPorAnimacion = {};
@@ -460,7 +460,7 @@
                 });
 
                 if (nombresAnimaciones.length === 0) {
-                    throw new Error("No se encontraron <SubTexture> válidos.");
+                    throw new Error("No valid <SubTexture> elements were found.");
                 }
 
                 const primerCuadro = cuadrosPorAnimacion[nombresAnimaciones[0]][0];
@@ -473,7 +473,7 @@
                 renderizarMiniaturas(); // Crea las miniaturas apenas se lee el XML.
                 actualizarAtlasLigero(); // Genera la versión exportable con todos los sprites activos.
 
-                estado.textContent = "XML listo. Imagen del atlas: " + laRuta;
+                estado.textContent = "XML ready. Atlas image: " + laRuta;
                 return laRuta;
             }
 
@@ -501,22 +501,22 @@
                 const nuevaImagen = new Image();
 
                 nuevaImagen.onload = function() {
-                    if (nuevaImagen.naturalWidth * nuevaImagen.naturalHeight > limitePixeles()) { // Imagen demasiado grande al decodificar.
-                        estado.textContent = "Imagen omitida: supera " + limitePixeles() + " píxeles (" +
-                            nuevaImagen.naturalWidth + "x" + nuevaImagen.naturalHeight + ")."; // Aviso en vez de colgar.
+                    if (nuevaImagen.naturalWidth * nuevaImagen.naturalHeight > limitePixeles()) { // Imagen too large al decodificar.
+                        estado.textContent = "Image skipped: exceeds " + limitePixeles() + " pixels (" +
+                            nuevaImagen.naturalWidth + "x" + nuevaImagen.naturalHeight + ")."; // Warning instead of freezing.
                         URL.revokeObjectURL(urlImagen); // Libera la dirección temporal.
                         return; // No dibuja ni genera atlas.
                     }
 
                     textura = nuevaImagen;
-                    estado.textContent = "Imagen lista: " + archivo.name;
+                    estado.textContent = "Image loaded: " + archivo.name;
                     iniciarAnimacion();
                     renderizarMiniaturas(); // Ahora sí hay píxeles para dibujar cada miniatura.
                     actualizarAtlasLigero(); // Recalcula PNG + XML con la imagen real.
                 };
 
                 nuevaImagen.onerror = function() {
-                    estado.textContent = "No se pudo abrir la imagen.";
+                    estado.textContent = "Could not open the image.";
                 };
 
                 nuevaImagen.src = urlImagen;
@@ -619,7 +619,7 @@
                 renderizarMiniaturas(); // Actualiza la galería con los nuevos estados.
                 iniciarAnimacion(); // Reinicia la animación con los frames activos.
                 actualizarAtlasLigero(); // Recalcula el PNG y el XML que se descargarán.
-                estadoOptimizacion.textContent = "Nivel " + nivel + " + mínimo " + minimo + " aplicado. " + resumen.join(" | "); // Muestra el resultado.
+                estadoOptimizacion.textContent = "Level " + nivel + " + minimum " + minimo + " applied. " + resumen.join(" | "); // Show result.
             }
 
             // Resumen: elige cuántos frames quedan por animación y reparte los índices (0, 2, 4...).
@@ -694,7 +694,7 @@
                 }
 
                 if (activos.length > limiteFrames()) { // Demasiados frames para empaquetar.
-                    throw new Error("Atlas omitido: supera " + limiteFrames() + " sprites."); // No crea canvas.
+                    throw new Error("Atlas skipped: exceeds " + limiteFrames() + " sprites."); // No canvas created.
                 }
 
                 const anchoCelda = activos.reduce(function(mayor, c) { return Math.max(mayor, c.w); }, 0); // Celda más ancha.
@@ -705,7 +705,7 @@
                 const altoAtlas = filas * altoCelda; // Alto final del canvas.
 
                 if (anchoAtlas > limiteLadoAtlas() || altoAtlas > limiteLadoAtlas()) { // Canvas desproporcionado.
-                    throw new Error("Atlas omitido: hoja de " + anchoAtlas + "x" + altoAtlas + " px excede el límite."); // Se salta.
+                    throw new Error("Atlas skipped: sheet of " + anchoAtlas + "x" + altoAtlas + " px exceeds the limit."); // Skip it.
                 }
 
                 const lienzo = document.createElement("canvas"); // Hoja de sprites en memoria.
@@ -756,8 +756,8 @@
                     btnPng.disabled = true;
                     btnXml.disabled = true;
                     estadoExportacion.textContent = !imagenLista()
-                        ? "Falta cargar la imagen para generar la hoja optimizada."
-                        : "No quedan sprites activos.";
+                        ? "Load the image to generate the optimized sheet."
+                        : "No active sprites remain.";
                     return;
                 }
 
@@ -909,7 +909,7 @@
                 return new Promise(function(resolver, rechazar) {
                     const lector = new FileReader(); // Lector de archivos del navegador.
                     lector.onload = function(e) { resolver(e.target.result); }; // Entrega el texto ya leído.
-                    lector.onerror = function() { rechazar(new Error("No se pudo leer " + archivo.name)); }; // Avisa del error.
+                    lector.onerror = function() { rechazar(new Error("Could not read " + archivo.name)); }; // Report error.
                     lector.readAsText(archivo); // Inicia la lectura.
                 });
             }
@@ -922,12 +922,12 @@
                     imagen.onload = function() {
                         URL.revokeObjectURL(url); // Libera la dirección temporal.
                         if (imagen.naturalWidth * imagen.naturalHeight > limitePixeles()) { // Demasiados píxeles para el móvil.
-                            rechazar(new Error("Imagen omitida: supera " + limitePixeles() + " píxeles.")); // Se omite este par.
+                            rechazar(new Error("Image skipped: exceeds " + limitePixeles() + " pixels.")); // Skip this pair.
                             return; // No se acepta.
                         }
                         resolver(imagen); // Ya decodificada y dentro del límite.
                     };
-                    imagen.onerror = function() { URL.revokeObjectURL(url); rechazar(new Error("No se pudo abrir " + archivo.name)); }; // Fallo.
+                    imagen.onerror = function() { URL.revokeObjectURL(url); rechazar(new Error("Could not open " + archivo.name)); }; // Fail.
                     imagen.src = url; // Empieza la carga.
                 });
             }
@@ -938,10 +938,10 @@
 
             function leerCabeceraAstc(buffer) {
                 const vista = new DataView(buffer); // Vista para leer números.
-                if (vista.byteLength < 16) { throw new Error("ASTC inválido: cabecera muy corta."); }
+                if (vista.byteLength < 16) { throw new Error("Invalid ASTC: header too short."); }
                 const firma = [0x13, 0xAB, 0xA1, 0x5C]; // 0x5CA1AB13 en little endian.
                 for (let i = 0; i < 4; i++) {
-                    if (vista.getUint8(i) !== firma[i]) { throw new Error("No es un archivo ASTC."); }
+                    if (vista.getUint8(i) !== firma[i]) { throw new Error("Not an ASTC file."); }
                 }
                 const anchoBloque = vista.getUint8(4); // Ancho del bloque.
                 const altoBloque = vista.getUint8(5); // Alto del bloque.
@@ -949,7 +949,7 @@
                 const ancho = vista.getUint8(7) + (vista.getUint8(8) << 8) + (vista.getUint8(9) << 16); // 24 bits.
                 const alto = vista.getUint8(10) + (vista.getUint8(11) << 8) + (vista.getUint8(12) << 16); // 24 bits.
                 if (profundidad !== 1 || !ancho || !alto || !anchoBloque || !altoBloque) {
-                    throw new Error("ASTC con dimensiones no válidas.");
+                    throw new Error("ASTC with invalid dimensions.");
                 }
                 return { ancho: ancho, alto: alto, anchoBloque: anchoBloque, altoBloque: altoBloque };
             }
@@ -958,9 +958,9 @@
                 if (decoderAstc) { return decoderAstc; } // Reutiliza si ya existe.
                 const lienzo = document.createElement("canvas"); // Canvas fuera de pantalla.
                 const gl = lienzo.getContext("webgl2") || lienzo.getContext("webgl"); // WebGL.
-                if (!gl) { throw new Error("Tu navegador no tiene WebGL para leer ASTC."); }
+                if (!gl) { throw new Error("Your browser does not support WebGL to read ASTC."); }
                 const ext = gl.getExtension("WEBGL_compressed_texture_astc"); // Formatos ASTC soportados.
-                if (!ext) { throw new Error("Este dispositivo no soporta texturas ASTC."); }
+                if (!ext) { throw new Error("This device does not support ASTC textures."); }
                 const mapa = {}; // Bloque -> constante interna de WebGL.
                 // Mapa mínimo de tamaños comunes; evita depender de nombres de perfil.
                 const formatos = {
@@ -981,19 +981,19 @@
                 const buffer = await archivo.arrayBuffer(); // Lee bytes.
                 const cabecera = leerCabeceraAstc(buffer); // Valida cabecera.
                 if (cabecera.ancho * cabecera.alto > limitePixeles()) {
-                    throw new Error("ASTC omitido: supera " + limitePixeles() + " píxeles.");
+                    throw new Error("ASTC skipped: exceeds " + limitePixeles() + " pixels.");
                 }
                 const bloquesX = Math.ceil(cabecera.ancho / cabecera.anchoBloque); // Bloques horizontales.
                 const bloquesY = Math.ceil(cabecera.alto / cabecera.altoBloque); // Bloques verticales.
                 const bytesEsperados = bloquesX * bloquesY * 16; // Cada bloque ASTC ocupa 16 bytes.
                 const datos = new Uint8Array(buffer, 16); // Datos comprimidos tras la cabecera.
                 if (datos.byteLength < bytesEsperados) {
-                    throw new Error("ASTC incompleto: faltan datos de textura."); // Mensaje claro, sin intentar subir.
+                    throw new Error("ASTC incomplete: missing texture data."); // Clear message, do not upload.
                 }
                 const dec = obtenerDecoderAstc(); // Prepara WebGL.
                 const clave = cabecera.anchoBloque + "x" + cabecera.altoBloque; // Tamaño de bloque.
                 const formato = dec.mapa[clave]; // Formato WebGL para ese bloque.
-                if (!formato) { throw new Error("Bloque ASTC no soportado: " + clave + "."); }
+                if (!formato) { throw new Error("Unsupported ASTC block: " + clave + "."); }
                 const gl = dec.gl;
                 const lienzo = dec.lienzo;
                 lienzo.width = cabecera.ancho; // Tamaño real.
@@ -1037,7 +1037,7 @@
                 const parser = new DOMParser(); // Convierte texto a XML.
                 const documento = parser.parseFromString(textoXml, "application/xml"); // Documento XML.
                 if (documento.querySelector("parsererror")) { // Comprueba errores de sintaxis.
-                    throw new Error("XML inválido."); // Lanza el error.
+                    throw new Error("Invalid XML."); // Throw error.
                 }
 
                 const atlas = documento.querySelector("TextureAtlas"); // Nodo principal.
@@ -1068,7 +1068,7 @@
                 });
 
                 if (nombres.length === 0) { // No había frames válidos.
-                    throw new Error("Sin <SubTexture> válidos."); // Lanza el error.
+                    throw new Error("No valid <SubTexture> elements found."); // Throw error.
                 }
 
                 return { rutaImagenAtlas: laRuta, cuadrosPorAnimacion: cuadros, nombresAnimaciones: nombres }; // Tabla aparte.
@@ -1171,7 +1171,7 @@
 
                     const botonX = document.createElement("button"); // X para descartar o recuperar.
                     botonX.textContent = par.descartado ? "+" : "X"; // + vuelve a incluirlo.
-                    botonX.title = "Quitar este atlas de la optimización y del ZIP"; // Ayuda al pasar el ratón.
+                    botonX.title = "Remove this atlas from optimization and the ZIP"; // Tooltip.
                     botonX.className = "btn-descartar"; // Estilo rojo.
                     botonX.addEventListener("click", function() { // Cambia el estado del par.
                         par.descartado = !par.descartado; // Alterna entre descartado e incluido.
@@ -1262,11 +1262,11 @@
                 btnAplicarMod.disabled = true; // No se puede aplicar todavía.
 
                 if (modPares.length === 0) { // No encontró pares.
-                    estadoMod.textContent = "No se encontró ningún par XML + PNG" + (chkAstc.checked ? "/ASTC" : "") + " con el mismo nombre."; // Avisa.
+                    estadoMod.textContent = "No XML + PNG" + (chkAstc.checked ? "/ASTC" : "") + " pair found with the same name."; // Warn.
                     return; // Termina.
                 }
 
-                estadoMod.textContent = "Preparando " + modPares.length + " atlas(es)..."; // Muestra progreso.
+                estadoMod.textContent = "Preparing " + modPares.length + " atlas(es)..."; // Show progress.
 
                 const validos = []; // Solo los pares que se pudieron leer.
                 const noLeidos = []; // Pares que fallaron: se muestran con + para recuperarlos.
@@ -1300,16 +1300,16 @@
                 modPares = validos.concat(noLeidos); // Mantiene los fallidos en la lista (con +), sin datos cargados.
 
                 if (modPares.length === 0) { // Ninguno sirvió.
-                    estadoMod.textContent = "No se pudieron preparar atlas válidos."; // Avisa.
+                    estadoMod.textContent = "No valid atlases could be prepared."; // Warn.
                     return; // Termina.
                 }
 
                 renderizarListaMod(); // Crea la lista compacta (sin miniaturas).
                 btnAplicarMod.disabled = false; // Ya se puede aplicar el nivel.
                 const activosIniciales = modPares.filter(function(p) { return !p.descartado; }).length; // Listos para optimizar.
-                estadoMod.textContent = modPares.length + " atlas(es) encontrados (" + activosIniciales +
-                    " activos, ordenados por peso). Usa la X para quitar los que no quieras optimizar." +
-                    (omitidos.length ? " Omitidos " + omitidos.length + ": " + omitidos.join(" | ") : ""); // Estado final con avisos.
+                estadoMod.textContent = modPares.length + " atlas(es) found (" + activosIniciales +
+                    " active, sorted by size). Use X to remove any you do not want to optimize." +
+                    (omitidos.length ? " Skipped " + omitidos.length + ": " + omitidos.join(" | ") : ""); // Final status with warnings.
             }
 
             // Devuelve el control al navegador un frame; evita que la página se congele.
@@ -1345,7 +1345,7 @@
 
                         aplicarOptimizacionA(par, nivel, minimo); // Aplica nivel + mínimo a este atlas.
                         par.atlasLigero = generarAtlasLigeroDeMod(par); // Genera su PNG + XML optimizados.
-                    } catch (error) { // El generador avisa si el canvas sería demasiado grande.
+                    } catch (error) { // El generador avisa si el canvas sería too large.
                         par.atlasLigero = null; // No hay resultado para este par.
                         par.descartado = true; // Lo marca con + para que lo retires o lo reintentes.
                         omitidos.push(par.nombre + ": " + error.message); // Guarda el motivo del salto.
@@ -1356,7 +1356,7 @@
                         par.botones.xml.disabled = !par.atlasLigero; // Habilita XML si hay resultado.
                     }
 
-                    estadoMod.textContent = "Optimizando " + (i + 1) + " / " + total + "..."; // Progreso visible.
+                    estadoMod.textContent = "Optimizing " + (i + 1) + " / " + total + "..."; // Visible progress.
                     await respirar(); // Deja respirar al navegador antes del siguiente par.
                 }
 
@@ -1364,9 +1364,9 @@
 
                 btnAplicarMod.disabled = false; // Ya se puede volver a aplicar.
                 btnZipMod.disabled = false; // Ya se puede descargar el ZIP.
-                estadoMod.textContent = "Nivel " + nivel + " + mínimo " + minimo + " aplicado a " + (total - omitidos.length) +
-                    " atlas(es). El ZIP ya está listo." +
-                    (omitidos.length ? " Omitidos " + omitidos.length + ": " + omitidos.join(" | ") : ""); // Resumen con avisos.
+                estadoMod.textContent = "Level " + nivel + " + minimum " + minimo + " applied to " + (total - omitidos.length) +
+                    " atlas(es). The ZIP is ready." +
+                    (omitidos.length ? " Skipped " + omitidos.length + ": " + omitidos.join(" | ") : ""); // Summary with warnings.
             }
 
             // Resumen: procesa un atlas por frame y muestra avance; por eso aguanta mods de 150+ pares.
@@ -1383,7 +1383,7 @@
                 return new Promise(function(resolver, rechazar) {
                     fuente.toBlob(function(blob) { // Pide el PNG en memoria.
                         if (!blob) { // Si falla.
-                            rechazar(new Error("No se pudo crear el PNG.")); // Avisa.
+                            rechazar(new Error("Could not create the PNG.")); // Warn.
                             return; // Sale.
                         }
                         blob.arrayBuffer().then(resolver).catch(rechazar); // Convierte Blob a ArrayBuffer.
@@ -1484,7 +1484,7 @@
             // Junta todo y descarga el mod optimizado como ZIP.
             async function descargarZipMod() {
                 if (modPares.length === 0) { // Aún no se eligió carpeta o no hay pares.
-                    estadoMod.textContent = "Primero selecciona la carpeta del mod y aplica un nivel."; // Aviso claro.
+                    estadoMod.textContent = "First select the mod folder and apply a level."; // Clear warning.
                     return; // Sale.
                 }
 
@@ -1493,11 +1493,11 @@
                 });
 
                 if (!hayOptimizados) { // Todavía no se aplicó el nivel.
-                    estadoMod.textContent = "Primero pulsa 'Aplicar nivel a todo el mod'."; // Aviso claro.
+                    estadoMod.textContent = "First click 'Apply level to entire mod'."; // Clear warning.
                     return; // Sale.
                 }
 
-                estadoMod.textContent = "Creando ZIP..."; // Avisa del proceso.
+                estadoMod.textContent = "Creating ZIP..."; // Progress notice.
 
                 const entradas = []; // Array de { nombre, bytes } para el ZIP.
                 const rutasEscritas = new Set(); // Evita duplicados al mezclar originales y optimizados.
@@ -1564,8 +1564,8 @@
 
                 const zip = crearZip(entradas); // Construye el archivo ZIP.
                 guardarDescarga(zip, nombreMod + "_optimizado.zip"); // Descarga el ZIP.
-                estadoMod.textContent = "ZIP listo: " + nombreMod + "_optimizado.zip (estructura original conservada" +
-                    (chkConservar.checked ? ", archivos no modificados incluidos" : "") + ")."; // Resumen.
+                estadoMod.textContent = "ZIP ready: " + nombreMod + "_optimizado.zip (original structure preserved" +
+                    (chkConservar.checked ? ", unmodified files included" : "") + ")."; // Summary.
             }
 
             // Resumen: se crean entradas de carpeta para TODAS las originales y luego los sprites optimizados.
@@ -1581,7 +1581,7 @@
 
                 const motivo = motivoInseguro(archivo, limiteXmlBytes(), "XML"); // Revisa tamaño antes de leer.
                 if (motivo) { // Demasiado pesado.
-                    estado.textContent = motivo + " Archivo omitido."; // Aviso en vez de colgar.
+                    estado.textContent = motivo + " File skipped."; // Warning instead of freezing.
                     return; // No se lee.
                 }
 
@@ -1604,13 +1604,13 @@
                 }
 
                 if (!archivo.type.startsWith("image/")) { // Solo imágenes; cualquier otro formato se rechaza.
-                    estado.textContent = "Ese archivo no es una imagen.";
+                    estado.textContent = "That file is not an image.";
                     return;
                 }
 
                 const motivo = motivoInseguro(archivo, limitePngBytes(), "PNG"); // Revisa tamaño antes de decodificar.
                 if (motivo) { // Demasiado pesado.
-                    estado.textContent = motivo + " Archivo omitido."; // Aviso en vez de colgar.
+                    estado.textContent = motivo + " File skipped."; // Warning instead of freezing.
                     return; // No se abre.
                 }
 
@@ -1642,7 +1642,7 @@
                     return ajustes[clave].casilla.checked; // Cuenta solo los marcados.
                 }).length;
                 document.getElementById("estado-ajustes").textContent =
-                    activos + " de 5 límites activos. Desmarca uno para desactivarlo; los cambios se aplican al instante.";
+                    activos + " of 5 limits active. Uncheck one to disable it; changes apply instantly.";
             }
 
             document.getElementById("ajustes").addEventListener("change", actualizarAvisoAjustes); // Cualquier cambio.
@@ -1653,13 +1653,13 @@
                 chkAstc.disabled = !chkConservar.checked; // Solo se puede activar si se conservan los no modificados.
                 if (!chkConservar.checked) { chkAstc.checked = false; } // Al apagar conservar, también se apaga ASTC.
                 estadoMod.textContent = chkAstc.checked
-                    ? "Compatibilidad ASTC activa: los .astc se convertirán a PNG optimizado."
-                    : "Ajustes del mod actualizados."; // Aviso corto.
+                    ? "ASTC compatibility enabled: .astc files will be converted to optimized PNG."
+                    : "Mod settings updated."; // Short notice.
             });
             chkAstc.addEventListener("change", function() {
                 estadoMod.textContent = chkAstc.checked
-                    ? "Compatibilidad ASTC activa: vuelve a seleccionar la carpeta para detectar pares .astc."
-                    : "Compatibilidad ASTC desactivada."; // Pide re-escanear para aplicar.
+                    ? "ASTC compatibility enabled: select the folder again to detect .astc pairs."
+                    : "ASTC compatibility disabled."; // Ask to rescan.
             });
         </script>
     </body>
