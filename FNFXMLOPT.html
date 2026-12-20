@@ -1,0 +1,1666 @@
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Spritesheet viewer and exporter</title>
+
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                margin: 24px;
+                background: #fafafa;
+            }
+
+            .bloque {
+                background: #ffffff;
+                border: 1px solid #ddd;
+                padding: 16px;
+                margin-bottom: 16px;
+            }
+
+            label {
+                display: block;
+                margin-top: 8px;
+            }
+
+            input, select {
+                margin-top: 4px;
+            }
+
+            #contenido-xml {
+                white-space: pre-wrap;
+                background: #f5f5f5;
+                border: 1px solid #ccc;
+                padding: 12px;
+                margin-top: 8px;
+                min-height: 60px;
+                overflow-x: auto;
+            }
+
+            canvas {
+                border: 1px solid #333;
+                image-rendering: pixelated;
+                margin-top: 8px;
+                background: #222;
+            }
+
+            /* TEMA: galería de sprites y botón X */
+            #miniaturas {
+                display: flex; /* Acomoda las miniaturas en fila. */
+                flex-wrap: wrap; /* Si no caben, pasan a la siguiente fila. */
+                gap: 8px; /* Deja espacio entre miniatura y miniatura. */
+                margin-top: 8px; /* Separa la galería del título. */
+            }
+
+            .sprite {
+                position: relative; /* Permite colocar la X encima del canvas. */
+                display: inline-block; /* Mantiene el tamaño del canvas hijo. */
+            }
+
+            .sprite canvas {
+                width: 96px; /* Tamaño visible de cada miniatura. */
+                height: 96px; /* Alto fijo para todas las miniaturas. */
+                background: #222; /* Fondo oscuro si el sprite tiene transparencia. */
+            }
+
+            .sprite.inactivo {
+                opacity: 0.35; /* El sprite desactivado se ve apagado. */
+            }
+
+            .sprite button {
+                position: absolute; /* Se coloca sobre la miniatura. */
+                top: 2px; /* Separación desde arriba. */
+                right: 2px; /* Separación desde la derecha. */
+                cursor: pointer; /* Muestra la mano al pasar el ratón. */
+            }
+
+            #xml-ligero {
+                white-space: pre-wrap; /* Conserva los saltos de línea del XML generado. */
+                background: #f5f5f5; /* Mismo fondo que el XML original. */
+                border: 1px solid #ccc; /* Borde para diferenciarlo. */
+                padding: 8px; /* Espacio interno. */
+                max-height: 160px; /* Alto máximo para no alargar demasiado la página. */
+                overflow: auto; /* Sale una barra si el XML es largo. */
+            }
+
+            button:disabled {
+                opacity: 0.5; /* Los botones sin sprites se ven apagados. */
+                cursor: not-allowed; /* No muestran mano. */
+            }
+
+            /* TEMA: lista de niveles y botón de aplicar */
+            #nivel-optimizacion {
+                margin-right: 8px; /* Espacio entre la lista y el botón de al lado. */
+            }
+
+            #minimo-sprites {
+                margin-right: 8px; /* Espacio entre el mínimo y el botón de aplicar. */
+            }
+
+            #btn-aplicar-nivel {
+                padding: 4px 10px; /* Botón un poco más cómodo de clicar. */
+            }
+
+            #estado-optimizacion {
+                font-size: 14px; /* Resumen más pequeño que el texto normal. */
+                color: #444; /* Gris oscuro para distinguirlo. */
+            }
+
+            /* TEMA: barra del mod entero */
+            .barra-mod {
+                display: flex; /* Coloca botón, input y texto en fila. */
+                align-items: center; /* Los alinea verticalmente. */
+                gap: 8px; /* Espacio entre cada elemento. */
+                flex-wrap: wrap; /* Si no caben, bajan de línea. */
+            }
+
+            #estado-mod {
+                font-size: 14px; /* Texto de estado del mod. */
+                color: #444; /* Gris oscuro. */
+            }
+
+            #ayuda-zip {
+                font-size: 13px; /* Texto de ayuda del ZIP. */
+                color: #555; /* Gris medio. */
+            }
+
+            .fila-mod {
+                display: flex; /* Cada atlas encontrado se muestra en una fila. */
+                align-items: center; /* Alinea nombre y botones. */
+                gap: 8px; /* Espacio entre nombre y botones. */
+                margin-top: 6px; /* Separación entre filas. */
+            }
+
+            .fila-mod span {
+                flex: 1; /* El nombre ocupa el espacio libre y empuja los botones a la derecha. */
+            }
+
+            .peso-mod {
+                flex: 0 0 auto; /* El peso no se estira: siempre cerca del nombre. */
+                color: #555; /* Gris medio para no competir con el nombre. */
+                font-size: 13px; /* Más pequeño que el nombre. */
+            }
+
+            .btn-descartar {
+                flex: 0 0 auto; /* La X va al final, sin ocupar espacio extra. */
+                background: #c62828; /* Rojo para indicar que descarta el atlas. */
+                color: #ffffff; /* Texto blanco. */
+                padding: 2px 7px; /* Botón pequeño. */
+            }
+
+            .fila-mod.descartada {
+                opacity: 0.45; /* La fila descartada se ve apagada. */
+            }
+
+            #btn-zip-mod {
+                margin-top: 8px; /* Separa el ZIP de la fila de aplicar. */
+                background: #2e7d32; /* Verde para distinguirlo como opción final. */
+                color: #ffffff; /* Texto blanco. */
+            }
+
+            /* TEMA: ajustes finales (límites de optimización) */
+            .fila-ajuste {
+                display: flex; /* Casilla, texto y número en una fila. */
+                align-items: center; /* Alineados verticalmente. */
+                gap: 8px; /* Espacio entre ellos. */
+                margin-top: 8px; /* Separación entre filas. */
+            }
+
+            .fila-ajuste input[type="number"] {
+                width: 90px; /* Número corto: no invade el texto. */
+            }
+
+            #estado-ajustes {
+                font-size: 13px; /* Aviso pequeño, como el resto de ayudas. */
+                color: #555; /* Gris medio. */
+            }
+        </style>
+    </head>
+
+    <body>
+        <h1>Automatic Mod and XML Optimizer</h1>
+
+        <!-- TEMA: selección de mod entero -->
+        <div class="bloque">
+            <div class="barra-mod">
+                <button id="btn-seleccionar-mod">Select Full mod</button> <!-- Botón a la izquierda que abre la carpeta. -->
+                <input type="file" id="carpeta-mod" webkitdirectory directory multiple hidden> <!-- Input oculto; el botón lo abre. -->
+                <span id="estado-mod">Select a folder with XML + PNG of the same name.</span> <!-- Estado del mod. -->
+            </div>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="conservar-no-modificados"> Preserve unmodified files
+            </label>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="compat-astc" disabled> Compatibilidad con ASTC (convertir a PNG optimizado)
+            </label>
+            <button id="btn-aplicar-mod" disabled>Apply level to entire mod</button> <!-- Usa el nivel elegido más abajo. -->
+            <button id="btn-zip-mod">Download optimized mod ZIP</button> <!-- Siempre visible; avisa si falta algo. -->
+            <p id="ayuda-zip">The ZIP preserves the mod folder and all its subfolders. With "Preserve unmodified files", it also includes the files that were not optimized.</p> <!-- Explica qué entra al ZIP. -->
+            <div id="lista-mod"></div> <!-- Lista compacta: sin vista previa para ahorrar recursos. -->
+        </div>
+
+        <div class="bloque">
+            <label for="archivo-xml">1. Select the atlas XML:</label>
+            <input type="file" id="archivo-xml" accept=".xml,text/xml,application/xml">
+
+            <label for="archivo-imagen">2. Select the spritesheet (PNG):</label>
+            <input type="file" id="archivo-imagen" accept="image/png,image/*">
+
+            <p id="estado">Load the XML first, then the image.</p>
+        </div>
+
+        <div class="bloque">
+            <label for="selector-animacion">Animation:</label>
+            <select id="selector-animacion"></select>
+
+            <label for="velocidad">Speed (microseconds per frame):</label>
+            <input type="number" id="velocidad" value="120" min="20" step="10">
+
+            <h2>Contenido del archivo XML:</h2>
+            <pre id="contenido-xml"></pre>
+        </div>
+
+        <div class="bloque">
+            <h2>Animación en pantalla:</h2>
+            <canvas id="pantalla" width="180" height="180"></canvas>
+        </div>
+
+        <!-- TEMA: optimización automática (dividida en dos partes) -->
+        <div class="bloque">
+            <h2>Automatic optimization:</h2>
+            <label for="nivel-optimizacion">Level:</label> <!-- Etiqueta del recorte por porcentaje. -->
+            <select id="nivel-optimizacion"> <!-- Avanzado y Patata ya no fijan frames, solo recortan. -->
+                <option value="Basico">BBasic (10%)</option> <!-- Recorte suave. -->
+                <option value="Bueno">Good (30%)</option> <!-- Recorte medio. -->
+                <option value="Avanzado">Advanced (50%)</option> <!-- Recorte fuerte. -->
+                <option value="Patata">Potato (75%)</option> <!-- Recorte máximo. -->
+            </select>
+
+            <label for="minimo-sprites">Minimum sprites:</label> <!-- Never goes below this number if there are enough frames. -->
+            <select id="minimo-sprites"> <!-- Floor of frames per animation. -->
+                <option value="10">10</option> <!-- Keep at least 10. -->
+                <option value="7">7</option> <!-- Keep at least 7. -->
+                <option value="5">5</option> <!-- Keep at least 5. -->
+                <option value="3">3</option> <!-- Keep at least 3. -->
+                <option value="1" selected>1</option> <!-- No extra floor; allows going down to 1. -->
+            </select>
+
+            <button id="btn-aplicar-nivel">Apply level</button> <!-- Aplica nivel + mínimo al atlas individual. -->
+            <p id="estado-optimizacion">Choose the level and minimum, then press apply.</p> <!-- Resumen de lo que quedó. -->
+        </div>
+
+        <!-- TEMA: galería debajo de la animación -->
+        <div class="bloque">
+            <h2>Sprites of the atlas:</h2>
+            <p>Click the <b>X</b> to remove a sprite; click the <b>+</b> to add it back.</p>
+            <div id="miniaturas"></div> <!-- JavaScript creates a thumbnail for each SubTexture. -->
+        </div>
+
+        <!-- TEMA: descarga ligera -->
+        <div class="bloque">
+            <h2>Optimized sheet (same name as the file):</h2>
+            <p id="estado-exportacion">Load an XML and an image to generate the download.</p>
+            <button id="btn-png" disabled>1. Download PNG</button>
+            <button id="btn-xml" disabled>2. Download XML</button>
+            <h3>Preview of the XML:</h3>
+            <pre id="xml-ligero"></pre>
+        </div>
+
+        <!-- TEMA: ajustes finales de optimización -->
+        <div class="bloque" id="ajustes">
+            <h2>Optimization Settings</h2>
+            <p>Uncheck a limit to deactivate it, or change its value. Changes are applied instantly.</p>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="lim-xml-on" checked> XML (MB)
+                <input type="number" id="lim-xml" value="8" min="1" step="1">
+            </label>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="lim-png-on" checked> PNG (MB)
+                <input type="number" id="lim-png" value="24" min="1" step="1">
+            </label>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="lim-pixeles-on" checked> Pixels on decode (millions)
+                <input type="number" id="lim-pixeles" value="16" min="1" step="1">
+            </label>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="lim-frames-on" checked> Frames per atlas
+                <input type="number" id="lim-frames" value="75" min="1" step="1">
+            </label>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="lim-lado-on" checked> Maximum side of the atlas (px)
+                <input type="number" id="lim-lado" value="8192" min="1" step="1">
+            </label>
+            <label class="fila-ajuste">
+                <input type="checkbox" id="png-comprimir"> Compress PNG (fewer colors, same resolution)
+            </label>
+            <label class="fila-ajuste">
+                PNG Colors
+                <select id="png-colores">
+                    <option value="256" selected>256 (light)</option>
+                    <option value="128">128 (medium)</option>
+                    <option value="64">64 (strong)</option>
+                    <option value="32">32 (maximum)</option>
+                </select>
+            </label>
+            <p id="estado-ajustes">Uncheck a limit to deactivate it; changes are applied instantly.</p>
+        </div>
+
+        <script>
+            let textura = new Image();
+            let urlImagen = null;
+            let cuadrosPorAnimacion = {};
+            let nombresAnimaciones = [];
+            let animacionActual = "";
+            let indiceCuadro = 0;
+            let temporizador = null;
+            let anchoCuadro = 180;
+            let altoCuadro = 180;
+
+            // Novedades de este tema: guardamos la ruta original y el resultado ya calculado.
+            let rutaImagenAtlas = "atlas.png"; // Viene de imagePath; se usa tal cual, sin renombrar.
+            let atlasLigero = null; // Guarda { canvas, xml } para no recalcular al descargar.
+
+            // TEMA: modo "Mod Entero"
+            let modPares = []; // Cada par XML + imagen de la carpeta, con sus datos separados.
+            let carpetasMod = new Set(); // Todas las carpetas originales, para reconstruir el árbol en el ZIP.
+            let archivosMod = []; // Todos los archivos originales del mod, para conservar los no modificados.
+            let nombreMod = "Mod"; // Nombre de la carpeta raíz importada, para nombrar el ZIP.
+            let tablaCrc = null; // Tabla CRC32 compartida por el escritor de ZIP.
+
+            // TEMA: seguridad con archivos pesados, ahora editable desde Ajustes.
+            // Cada límite tiene una casilla (activar/desactivar) y una caja con su valor.
+            const ajustes = {
+                xml:     { casilla: document.getElementById("lim-xml-on"),     caja: document.getElementById("lim-xml"),     normal: 8 },
+                png:     { casilla: document.getElementById("lim-png-on"),     caja: document.getElementById("lim-png"),     normal: 24 },
+                pixeles: { casilla: document.getElementById("lim-pixeles-on"), caja: document.getElementById("lim-pixeles"), normal: 16 },
+                frames:  { casilla: document.getElementById("lim-frames-on"),  caja: document.getElementById("lim-frames"),  normal: 75 },
+                lado:    { casilla: document.getElementById("lim-lado-on"),    caja: document.getElementById("lim-lado"),    normal: 8192 }
+            };
+
+            // Desactivado = Infinity (no limita); si el número no es válido, usa el de siempre.
+            function leerLimite(clave, factor) {
+                const ajuste = ajustes[clave];
+                if (!ajuste.casilla.checked) { return Infinity; } // Sin tope.
+                const valor = Number(ajuste.caja.value);
+                return (isFinite(valor) && valor > 0 ? valor : ajuste.normal) * factor; // Valor x unidad.
+            }
+
+            const limiteXmlBytes = function() { return leerLimite("xml", 1024 * 1024); }; // MB -> bytes.
+            const limitePngBytes = function() { return leerLimite("png", 1024 * 1024); }; // MB -> bytes.
+            const limitePixeles = function() { return leerLimite("pixeles", 1000000); }; // Millones -> píxeles.
+            const limiteFrames = function() { return leerLimite("frames", 1); }; // Frames directos.
+            const limiteLadoAtlas = function() { return leerLimite("lado", 1); }; // Píxeles directos.
+
+            // Decide si un archivo entra; devuelve "" si es seguro o el motivo del rechazo.
+            function motivoInseguro(archivo, limiteBytes, etiqueta) {
+                if (archivo.size > limiteBytes) { // Demasiado texto o imagen para el dispositivo.
+                    return etiqueta + " demasiado grande (" + Math.round(archivo.size / 1024 / 1024) + " MB).";
+                }
+                return ""; // Vacío = se puede procesar.
+            }
+
+            const inputXml = document.getElementById("archivo-xml");
+            const inputImagen = document.getElementById("archivo-imagen");
+            const estado = document.getElementById("estado");
+            const contenidoXml = document.getElementById("contenido-xml");
+            const selectorAnimacion = document.getElementById("selector-animacion");
+            const velocidad = document.getElementById("velocidad");
+            const canvas = document.getElementById("pantalla");
+            const contexto = canvas.getContext("2d");
+
+            const miniaturas = document.getElementById("miniaturas"); // Contenedor de la galería.
+            const btnPng = document.getElementById("btn-png"); // Botón de descarga del PNG.
+            const btnXml = document.getElementById("btn-xml"); // Botón de descarga del XML.
+            const xmlLigero = document.getElementById("xml-ligero"); // Vista previa del XML.
+            const estadoExportacion = document.getElementById("estado-exportacion"); // Mensaje de la zona de descarga.
+
+            const selectorNivel = document.getElementById("nivel-optimizacion"); // Lista de niveles.
+            const selectorMinimo = document.getElementById("minimo-sprites"); // Lista del mínimo de sprites.
+            const btnAplicarNivel = document.getElementById("btn-aplicar-nivel"); // Botón al lado de la lista.
+            const estadoOptimizacion = document.getElementById("estado-optimizacion"); // Resumen del nivel aplicado.
+
+            const inputMod = document.getElementById("carpeta-mod"); // Input oculto de carpeta.
+            const btnSeleccionarMod = document.getElementById("btn-seleccionar-mod"); // Botón a la izquierda.
+            const btnAplicarMod = document.getElementById("btn-aplicar-mod"); // Aplica el nivel a todo el mod.
+            const btnZipMod = document.getElementById("btn-zip-mod"); // Descarga el ZIP completo.
+            const estadoMod = document.getElementById("estado-mod"); // Estado del mod.
+            const listaMod = document.getElementById("lista-mod"); // Lista compacta, sin vista previa.
+            const chkConservar = document.getElementById("conservar-no-modificados"); // Incluye archivos no tocados en el ZIP.
+            const chkAstc = document.getElementById("compat-astc"); // Convierte ASTC a PNG optimizado.
+
+            // TEMA: comprobaciones pequeñas reutilizables
+            function anchoTextura(t) {
+                return t ? (t.naturalWidth || t.width || 0) : 0; // Image usa naturalWidth; canvas usa width.
+            }
+
+            function altoTextura(t) {
+                return t ? (t.naturalHeight || t.height || 0) : 0; // Image usa naturalHeight; canvas usa height.
+            }
+
+            function imagenLista() {
+                return anchoTextura(textura) > 0; // Funciona para Image (PNG) y canvas (ASTC decodificado).
+            }
+
+            function cuadrosActivos(nombre) {
+                return (cuadrosPorAnimacion[nombre] || []).filter(function(cuadro) {
+                    return cuadro.activo; // Pasan solo los frames que no fueron desactivados con la X.
+                });
+            }
+
+            // Resumen: naturalWidth evita dibujar una imagen vacía; cuadrosActivos centraliza el filtro.
+            // Está aquí porque dibujar, animar y exportar necesitan la misma lista de sprites visibles.
+
+            // Novedades: guarda imagePath, marca activo y prepara galería + exportación.
+            function procesarXml(textoXml) {
+                const parser = new DOMParser();
+                const documento = parser.parseFromString(textoXml, "application/xml");
+
+                if (documento.querySelector("parsererror")) {
+                    throw new Error("El XML no es válido.");
+                }
+
+                const atlas = documento.querySelector("TextureAtlas");
+                if (!atlas) {
+                    throw new Error("No se encontró <TextureAtlas>.");
+                }
+
+                cuadrosPorAnimacion = {};
+                nombresAnimaciones = [];
+
+                const laRuta = atlas.getAttribute("imagePath") || "(no indicado)";
+                rutaImagenAtlas = laRuta; // Conservamos el nombre exacto del imagePath.
+
+                const subtexturas = atlas.querySelectorAll("SubTexture");
+                subtexturas.forEach(function(sub) {
+                    const nombre = sub.getAttribute("name");
+                    const x = Number(sub.getAttribute("x"));
+                    const y = Number(sub.getAttribute("y"));
+                    const w = Number(sub.getAttribute("width"));
+                    const h = Number(sub.getAttribute("height"));
+
+                    if (!nombre || Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(w) || Number.isNaN(h)) {
+                        return;
+                    }
+
+                    const nombreAnimacion = nombre.replace(/\\d+$/, "");
+                    if (!cuadrosPorAnimacion[nombreAnimacion]) {
+                        cuadrosPorAnimacion[nombreAnimacion] = [];
+                        nombresAnimaciones.push(nombreAnimacion);
+                    }
+
+                    cuadrosPorAnimacion[nombreAnimacion].push({
+                        nombre: nombre,
+                        x: x,
+                        y: y,
+                        w: w,
+                        h: h,
+                        activo: true // Cada sprite nace activo; la X o el nivel lo cambiarán.
+                    });
+                });
+
+                if (nombresAnimaciones.length === 0) {
+                    throw new Error("No se encontraron <SubTexture> válidos.");
+                }
+
+                const primerCuadro = cuadrosPorAnimacion[nombresAnimaciones[0]][0];
+                anchoCuadro = primerCuadro.w;
+                altoCuadro = primerCuadro.h;
+                canvas.width = anchoCuadro;
+                canvas.height = altoCuadro;
+
+                llenarSelector();
+                renderizarMiniaturas(); // Crea las miniaturas apenas se lee el XML.
+                actualizarAtlasLigero(); // Genera la versión exportable con todos los sprites activos.
+
+                estado.textContent = "XML listo. Imagen del atlas: " + laRuta;
+                return laRuta;
+            }
+
+            function llenarSelector() {
+                selectorAnimacion.innerHTML = "";
+
+                nombresAnimaciones.forEach(function(nombre) {
+                    const opcion = document.createElement("option");
+                    opcion.value = nombre;
+                    opcion.textContent = nombre;
+                    selectorAnimacion.appendChild(opcion);
+                });
+
+                animacionActual = nombresAnimaciones[0];
+                selectorAnimacion.value = animacionActual;
+            }
+
+            // Novedad: al cargar la imagen también se dibujan miniaturas y se genera el atlas optimizado.
+            function cargarImagen(archivo) {
+                if (urlImagen) {
+                    URL.revokeObjectURL(urlImagen);
+                }
+
+                urlImagen = URL.createObjectURL(archivo);
+                const nuevaImagen = new Image();
+
+                nuevaImagen.onload = function() {
+                    if (nuevaImagen.naturalWidth * nuevaImagen.naturalHeight > limitePixeles()) { // Imagen demasiado grande al decodificar.
+                        estado.textContent = "Imagen omitida: supera " + limitePixeles() + " píxeles (" +
+                            nuevaImagen.naturalWidth + "x" + nuevaImagen.naturalHeight + ")."; // Aviso en vez de colgar.
+                        URL.revokeObjectURL(urlImagen); // Libera la dirección temporal.
+                        return; // No dibuja ni genera atlas.
+                    }
+
+                    textura = nuevaImagen;
+                    estado.textContent = "Imagen lista: " + archivo.name;
+                    iniciarAnimacion();
+                    renderizarMiniaturas(); // Ahora sí hay píxeles para dibujar cada miniatura.
+                    actualizarAtlasLigero(); // Recalcula PNG + XML con la imagen real.
+                };
+
+                nuevaImagen.onerror = function() {
+                    estado.textContent = "No se pudo abrir la imagen.";
+                };
+
+                nuevaImagen.src = urlImagen;
+            }
+
+            // Novedad: filtra activos y muestra aviso cuando no queda ninguno.
+            function dibujarCuadro() {
+                const cuadros = cuadrosActivos(animacionActual);
+                if (cuadros.length === 0 || !imagenLista()) {
+                    contexto.clearRect(0, 0, canvas.width, canvas.height);
+                    contexto.fillStyle = "#ffffff";
+                    contexto.font = "14px Arial";
+                    contexto.fillText("Sin sprites activos", 10, 24);
+                    return;
+                }
+
+                if (indiceCuadro >= cuadros.length) {
+                    indiceCuadro = 0;
+                }
+
+                const cuadro = cuadros[indiceCuadro];
+
+                contexto.clearRect(0, 0, canvas.width, canvas.height);
+                contexto.drawImage(
+                    textura,
+                    cuadro.x, cuadro.y, cuadro.w, cuadro.h,
+                    0, 0, canvas.width, canvas.height
+                );
+            }
+
+            // Novedad: el temporizador avanza solo por los frames activos.
+            function iniciarAnimacion() {
+                if (temporizador) {
+                    clearInterval(temporizador);
+                }
+
+                indiceCuadro = 0;
+                dibujarCuadro();
+
+                const ms = Math.max(20, Number(velocidad.value) || 120);
+
+                temporizador = setInterval(function() {
+                    const cuadros = cuadrosActivos(animacionActual);
+                    if (cuadros.length === 0) {
+                        return;
+                    }
+
+                    indiceCuadro = (indiceCuadro + 1) % cuadros.length;
+                    dibujarCuadro();
+                }, ms);
+            }
+
+            // TEMA: niveles de optimización automática + mínimo de sprites
+            function cantidadFramesOptimizados(total, nivel, minimo) {
+                let calculado; // Frames resultantes antes de aplicar el suelo.
+
+                if (nivel === "Basico") {
+                    calculado = Math.floor(total * 0.9) - 1; // 10% con tu ejemplo: 5 -> 3.
+                } else if (nivel === "Bueno") {
+                    calculado = Math.floor(total * 0.7) - 1; // 30% con el mismo redondeo: 5 -> 2.
+                } else if (nivel === "Avanzado") {
+                    calculado = Math.floor(total * 0.5) - 1; // Ahora es 50%, no 3 fijos.
+                } else {
+                    calculado = Math.floor(total * 0.25) - 1; // Patata es 75%, no 1 fijo.
+                }
+
+                calculado = Math.max(1, calculado); // Nunca permite 0 frames.
+                return Math.min(total, Math.max(minimo, calculado)); // Respeta el mínimo y no pasa del total.
+            }
+
+            // Resumen: el nivel decide el recorte y el mínimo decide el suelo; el total es el límite.
+            // Funciona porque Math.max aplica el suelo y Math.min evita crear frames que no existen.
+
+            function aplicarOptimizacion() {
+                const nivel = selectorNivel.value; // Lee el nivel elegido en la lista.
+                const minimo = Number(selectorMinimo.value); // Lee el suelo de sprites elegido.
+                let resumen = []; // Guarda cuántos frames quedaron por animación.
+
+                nombresAnimaciones.forEach(function(nombre) { // Recorre cada animación del XML.
+                    const frames = cuadrosPorAnimacion[nombre]; // Todos sus frames originales.
+                    const cuantos = cantidadFramesOptimizados(frames.length, nivel, minimo); // Frames a conservar con suelo.
+
+                    const indicesGuardados = []; // Posiciones que seguirán activas.
+                    if (cuantos <= 1) { // Si solo queda uno, tomamos el primero.
+                        indicesGuardados.push(0);
+                    } else { // Si quedan varios, los repartimos de forma pareja.
+                        for (let k = 0; k < cuantos; k++) { // Por cada frame que vamos a dejar.
+                            const paso = k * (frames.length - 1) / (cuantos - 1); // Reparto entre primero y último.
+                            indicesGuardados.push(Math.round(paso)); // Redondeamos a una posición real.
+                        }
+                    }
+
+                    frames.forEach(function(cuadro, indice) { // Recorre los frames originales.
+                        cuadro.activo = indicesGuardados.includes(indice); // Activa solo los elegidos; sobrescribe las X manuales.
+                    });
+
+                    resumen.push(nombre + ": " + cuantos + "/" + frames.length); // Arma el mensaje.
+                });
+
+                renderizarMiniaturas(); // Actualiza la galería con los nuevos estados.
+                iniciarAnimacion(); // Reinicia la animación con los frames activos.
+                actualizarAtlasLigero(); // Recalcula el PNG y el XML que se descargarán.
+                estadoOptimizacion.textContent = "Nivel " + nivel + " + mínimo " + minimo + " aplicado. " + resumen.join(" | "); // Muestra el resultado.
+            }
+
+            // Resumen: elige cuántos frames quedan por animación y reparte los índices (0, 2, 4...).
+            // Está aquí porque el atlas optimizado se construye justo después con esos frames activos.
+
+            // TEMA: galería de miniaturas con X
+            function renderizarMiniaturas() {
+                miniaturas.innerHTML = ""; // Borra las miniaturas anteriores para no duplicarlas.
+
+                nombresAnimaciones.forEach(function(nombreAnimacion) { // Recorre cada animación del XML.
+                    cuadrosPorAnimacion[nombreAnimacion].forEach(function(cuadro) { // Recorre cada frame.
+                        const caja = document.createElement("div"); // Contenedor de una miniatura.
+                        caja.className = "sprite"; // Clase CSS para poder colocar la X encima.
+                        if (!cuadro.activo) { // Comprueba si este frame fue desactivado.
+                            caja.classList.add("inactivo"); // Lo muestra apagado.
+                        }
+
+                        const mini = document.createElement("canvas"); // Canvas pequeño del frame.
+                        mini.width = 96; // Ancho interno de la miniatura.
+                        mini.height = 96; // Alto interno de la miniatura.
+                        const ctxMini = mini.getContext("2d"); // Pincel de la miniatura.
+
+                        if (imagenLista()) { // Solo dibuja si la hoja de sprites ya cargó.
+                            ctxMini.drawImage( // Recorta el rectángulo del XML y lo pinta en la miniatura.
+                                textura,
+                                cuadro.x, cuadro.y, cuadro.w, cuadro.h,
+                                0, 0, mini.width, mini.height
+                            );
+                        }
+
+                        const botonX = document.createElement("button"); // Botón que alterna el estado.
+                        botonX.textContent = cuadro.activo ? "X" : "+"; // X = activo, + = desactivado.
+                        botonX.title = cuadro.nombre; // Al pasar el ratón muestra el nombre del frame.
+                        botonX.addEventListener("click", function() { // Escucha el clic de la X o del +.
+                            // Como 'cuadro' se declara con const dentro del bucle, cada botón recuerda su frame.
+                            cuadro.activo = !cuadro.activo; // Invierte activo/desactivado.
+                            renderizarMiniaturas(); // Vuelve a dibujar la galería con el cambio.
+                            iniciarAnimacion(); // La animación usa solo los frames que quedaron activos.
+                            actualizarAtlasLigero(); // Recalcula el PNG y el XML que se descargarán.
+                        });
+
+                        caja.appendChild(mini); // Mete el canvas dentro de la caja.
+                        caja.appendChild(botonX); // Mete la X encima del canvas.
+                        miniaturas.appendChild(caja); // Agrega la caja a la página.
+                    });
+                });
+            }
+
+            // Resumen: cada X es un botón ligado a su propio cuadro; al cambiarlo, todo se refresca.
+            // Está aquí porque la galería es la forma visual de elegir qué sprites van al atlas optimizado.
+
+            // TEMA: nombre y construcción del atlas optimizado (conserva el nombre original)
+            function nombreImagenLigera() {
+                const base = rutaImagenAtlas.split(/[\\\\/]/).pop() || "atlas.png"; // Quita carpetas del imagePath.
+                return base; // Sin sufijo: mantiene el nombre original para reemplazar.
+            }
+
+            // Novedad: acepta un nombre opcional para que el ZIP use el nombre original del mod.
+            function generarAtlasLigeroDe(datos, nombrePngForzado) {
+                const activos = []; // Lista con todos los frames activos de todas las animaciones.
+
+                datos.nombresAnimaciones.forEach(function(nombre) { // Recorre las animaciones del atlas.
+                    datos.cuadrosPorAnimacion[nombre].forEach(function(cuadro) { // Toma sus frames.
+                        if (cuadro.activo) { // Solo los activos.
+                            activos.push(cuadro); // Se empaquetarán.
+                        }
+                    });
+                });
+
+                if (activos.length === 0 || anchoTextura(datos.textura) === 0) { // Nada que exportar.
+                    return null; // Devuelve vacío.
+                }
+
+                if (activos.length > limiteFrames()) { // Demasiados frames para empaquetar.
+                    throw new Error("Atlas omitido: supera " + limiteFrames() + " sprites."); // No crea canvas.
+                }
+
+                const anchoCelda = activos.reduce(function(mayor, c) { return Math.max(mayor, c.w); }, 0); // Celda más ancha.
+                const altoCelda = activos.reduce(function(mayor, c) { return Math.max(mayor, c.h); }, 0); // Celda más alta.
+                const columnas = Math.ceil(Math.sqrt(activos.length)); // Columnas aproximadas.
+                const filas = Math.ceil(activos.length / columnas); // Filas necesarias.
+                const anchoAtlas = columnas * anchoCelda; // Ancho final del canvas.
+                const altoAtlas = filas * altoCelda; // Alto final del canvas.
+
+                if (anchoAtlas > limiteLadoAtlas() || altoAtlas > limiteLadoAtlas()) { // Canvas desproporcionado.
+                    throw new Error("Atlas omitido: hoja de " + anchoAtlas + "x" + altoAtlas + " px excede el límite."); // Se salta.
+                }
+
+                const lienzo = document.createElement("canvas"); // Hoja de sprites en memoria.
+                lienzo.width = anchoAtlas; // Ancho del atlas optimizado (ya validado).
+                lienzo.height = altoAtlas; // Alto del atlas optimizado (ya validado).
+                const ctxLigero = lienzo.getContext("2d"); // Pincel del canvas oculto.
+
+                const documento = document.implementation.createDocument(null, "TextureAtlas", null); // XML nuevo.
+                const nombrePng = nombrePngForzado || nombreImagenLigeraDe(datos.rutaImagenAtlas); // Nombre original.
+                documento.documentElement.setAttribute("imagePath", nombrePng); // Apunta al PNG original.
+
+                activos.forEach(function(cuadro, indice) { // Coloca cada frame activo.
+                    const nuevaX = (indice % columnas) * anchoCelda; // Columna destino.
+                    const nuevaY = Math.floor(indice / columnas) * altoCelda; // Fila destino.
+
+                    ctxLigero.drawImage( // Recorta y pinta el frame.
+                        datos.textura,
+                        cuadro.x, cuadro.y, cuadro.w, cuadro.h,
+                        nuevaX, nuevaY, cuadro.w, cuadro.h
+                    );
+
+                    const sub = documento.createElement("SubTexture"); // Frame del XML.
+                    sub.setAttribute("name", cuadro.nombre); // Nombre original del frame.
+                    sub.setAttribute("x", String(nuevaX)); // X recalculada.
+                    sub.setAttribute("y", String(nuevaY)); // Y recalculada.
+                    sub.setAttribute("width", String(cuadro.w)); // Ancho original.
+                    sub.setAttribute("height", String(cuadro.h)); // Alto original.
+                    documento.documentElement.appendChild(sub); // Agrega el frame.
+                });
+
+                const xml = '<?xml version="1.0" encoding="utf-8"?>\\n' + // Cabecera; \\n es salto de línea en JS.
+                            new XMLSerializer().serializeToString(documento); // Texto final.
+
+                return { canvas: lienzo, xml: xml, nombre: nombrePng, cantidad: activos.length }; // Devuelve con nombre original.
+            }
+
+            function actualizarAtlasLigero() {
+                const resultado = generarAtlasLigeroDe({
+                    textura: textura,
+                    cuadrosPorAnimacion: cuadrosPorAnimacion,
+                    nombresAnimaciones: nombresAnimaciones,
+                    rutaImagenAtlas: rutaImagenAtlas
+                }); // Reutiliza el generador con los datos del atlas individual.
+
+                if (!resultado) {
+                    atlasLigero = null;
+                    xmlLigero.textContent = "";
+                    btnPng.disabled = true;
+                    btnXml.disabled = true;
+                    estadoExportacion.textContent = !imagenLista()
+                        ? "Falta cargar la imagen para generar la hoja optimizada."
+                        : "No quedan sprites activos.";
+                    return;
+                }
+
+                atlasLigero = resultado;
+                xmlLigero.textContent = resultado.xml;
+                btnPng.disabled = false;
+                btnXml.disabled = false;
+                estadoExportacion.textContent = resultado.cantidad + " sprite(s) activo(s) -> " + resultado.nombre;
+            }
+
+            // Resumen: el generador sirve al atlas individual y al ZIP; el nombre nunca se altera.
+            // Funciona porque el PNG y el XML salen con el nombre que ya tenían en el mod.
+
+            /* ======= TEMA: compresión PNG (sin bajar resolución) =======
+               Basado en técnicas comunes (pngquant/TinyPNG/MDN): cuantización de paleta (menos colores),
+               dithering opcional para suavizar, y exportación PNG. Mantiene tamaño en píxeles y alpha. */
+            function cuantizarCanvas(lienzo, maxColores) {
+                const ctx = lienzo.getContext("2d", { willReadFrequently: true }); // Lectura rápida de píxeles.
+                const img = ctx.getImageData(0, 0, lienzo.width, lienzo.height); // Píxeles RGBA.
+                const data = img.data; // Array plano [r,g,b,a,...].
+                const totalPix = data.length / 4; // Número de píxeles.
+                // Muestra colores para construir paleta (rápido en atlas grandes).
+                const muestra = [];
+                const paso = Math.max(1, Math.floor(totalPix / 12000)); // Limita muestra.
+                for (let i = 0; i < totalPix; i += paso) {
+                    const o = i * 4; const a = data[o + 3];
+                    if (a < 8) { continue; } // Ignora casi transparentes para la paleta.
+                    muestra.push([data[o], data[o + 1], data[o + 2]]);
+                }
+                // Si hay pocos colores o muestra vacía, no hace falta cuantizar.
+                if (muestra.length === 0) { return lienzo; }
+
+                // Median-cut simple: divide cajas por el canal con más rango hasta tener maxColores.
+                function cajaDe(puntos) {
+                    let r0=255,g0=255,b0=255,r1=0,g1=0,b1=0;
+                    for (const p of puntos) { if(p[0]<r0)r0=p[0]; if(p[1]<g0)g0=p[1]; if(p[2]<b0)b0=p[2]; if(p[0]>r1)r1=p[0]; if(p[1]>g1)g1=p[1]; if(p[2]>b1)b1=p[2]; }
+                    return { puntos:puntos, r0:r0,g0:g0,b0:b0,r1:r1,g1:g1,b1:b1 };
+                }
+                function canalMayor(c) { const rr=c.r1-c.r0, gg=c.g1-c.g0, bb=c.b1-c.b0; return rr>=gg&&rr>=bb?0:(gg>=bb?1:2); }
+                let cajas = [cajaDe(muestra)];
+                while (cajas.length < maxColores) {
+                    // Elige la caja con más puntos y mayor rango.
+                    let idx = -1, mejor = -1;
+                    for (let i = 0; i < cajas.length; i++) {
+                        const c = cajas[i]; const rango = Math.max(c.r1-c.r0,c.g1-c.g0,c.b1-c.b0);
+                        const puntaje = rango * Math.log(1 + c.puntos.length);
+                        if (c.puntos.length >= 2 && puntaje > mejor) { mejor = puntaje; idx = i; }
+                    }
+                    if (idx === -1) { break; } // No se puede dividir más.
+                    const c = cajas.splice(idx, 1)[0];
+                    const canal = canalMayor(c);
+                    c.puntos.sort(function(a,b){ return a[canal]-b[canal]; });
+                    const mitad = Math.floor(c.puntos.length / 2);
+                    cajas.push(cajaDe(c.puntos.slice(0, mitad)));
+                    cajas.push(cajaDe(c.puntos.slice(mitad)));
+                }
+                // Color representativo = promedio de la caja.
+                const paleta = cajas.map(function(c) {
+                    let r=0,g=0,b=0; for (const p of c.puntos) { r+=p[0]; g+=p[1]; b+=p[2]; }
+                    const n = c.puntos.length || 1;
+                    return [Math.round(r/n), Math.round(g/n), Math.round(b/n)];
+                });
+
+                // Busca el color de paleta más cercano (distancia cuadrada RGB).
+                function masCercano(r,g,b) {
+                    let mejor = 0, mejorD = Infinity;
+                    for (let i = 0; i < paleta.length; i++) {
+                        const p = paleta[i]; const dr=r-p[0], dg=g-p[1], db=b-p[2];
+                        const d = dr*dr + dg*dg + db*db;
+                        if (d < mejorD) { mejorD = d; mejor = i; }
+                    }
+                    return mejor;
+                }
+
+                // Aplica paleta con dithering Floyd–Steinberg (suave, típico en pngquant).
+                const w = lienzo.width, h = lienzo.height;
+                // Copia de trabajo en floats para propagar error.
+                const buf = new Float32Array(data.length);
+                for (let i = 0; i < data.length; i++) { buf[i] = data[i]; }
+                function clamp(v){ return v < 0 ? 0 : (v > 255 ? 255 : v); }
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const o = (y * w + x) * 4;
+                        const a = buf[o + 3];
+                        if (a < 8) { data[o]=0; data[o+1]=0; data[o+2]=0; data[o+3]=0; continue; } // Transparente limpio.
+                        const r = clamp(buf[o]), g = clamp(buf[o+1]), b = clamp(buf[o+2]);
+                        const idx = masCercano(r,g,b); const p = paleta[idx];
+                        data[o] = p[0]; data[o+1] = p[1]; data[o+2] = p[2]; data[o+3] = Math.round(clamp(a));
+                        const er = r - p[0], eg = g - p[1], eb = b - p[2];
+                        // Difunde error a vecinos (FS).
+                        function add(nx, ny, f) {
+                            if (nx < 0 || nx >= w || ny < 0 || ny >= h) { return; }
+                            const no = (ny * w + nx) * 4;
+                            buf[no] += er * f; buf[no+1] += eg * f; buf[no+2] += eb * f;
+                        }
+                        add(x+1, y, 7/16); add(x-1, y+1, 3/16); add(x, y+1, 5/16); add(x+1, y+1, 1/16);
+                    }
+                }
+                ctx.putImageData(img, 0, 0); // Escribe píxeles cuantizados.
+                return lienzo;
+            }
+
+            function obtenerCanvasComprimido(lienzo) {
+                const chk = document.getElementById("png-comprimir"); // Casilla de compresión.
+                if (!chk || !chk.checked) { return lienzo; } // Sin compresión: devuelve el original.
+                const maxColores = Number(document.getElementById("png-colores").value) || 256; // Paleta elegida.
+                // Trabaja sobre una copia para no alterar el canvas original.
+                const copia = document.createElement("canvas");
+                copia.width = lienzo.width; copia.height = lienzo.height;
+                copia.getContext("2d").drawImage(lienzo, 0, 0);
+                try {
+                    return cuantizarCanvas(copia, maxColores); // Aplica paleta + dithering.
+                } catch (e) {
+                    return lienzo; // Si algo falla, no rompe la descarga.
+                }
+            }
+
+            // TEMA: descargas
+            function descargarPng() {
+                if (!atlasLigero) { return; } // Seguridad si no hay nada generado.
+                const fuente = obtenerCanvasComprimido(atlasLigero.canvas); // Comprime si la opción está activa.
+                fuente.toBlob(function(blob) { // Convierte el canvas a archivo PNG en memoria.
+                    const url = URL.createObjectURL(blob); // Dirección temporal del PNG.
+                    const enlace = document.createElement("a"); // Enlace falso para forzar descarga.
+                    enlace.href = url; // Apunta al PNG temporal.
+                    enlace.download = atlasLigero.nombre; // Nombre original, sin cambios.
+                    enlace.click(); // Simula el clic que descarga.
+                    URL.revokeObjectURL(url); // Libera la dirección temporal.
+                }, "image/png"); // Tipo de archivo.
+            }
+
+            function descargarXml() {
+                if (!atlasLigero) { return; } // Seguridad si no hay nada generado.
+                const blob = new Blob([atlasLigero.xml], { type: "application/xml" }); // Texto XML como archivo.
+                const url = URL.createObjectURL(blob); // Dirección temporal del XML.
+                const enlace = document.createElement("a"); // Enlace falso para descargar.
+                enlace.href = url; // Apunta al XML temporal.
+                enlace.download = atlasLigero.nombre.replace(/\\.png$/i, ".xml"); // Mismo nombre, extensión .xml.
+                enlace.click(); // Inicia la descarga.
+                URL.revokeObjectURL(url); // Libera la dirección temporal.
+            }
+
+            // Resumen: el navegador permite descargar un archivo por clic; por eso hay dos botones numerados.
+
+            /* ======= TEMA: MODO MOD ENTERO (sin vista previa) ======= */
+
+            // Lee un archivo de texto y devuelve una Promise (como un callback ordenado).
+            function leerTexto(archivo) {
+                return new Promise(function(resolver, rechazar) {
+                    const lector = new FileReader(); // Lector de archivos del navegador.
+                    lector.onload = function(e) { resolver(e.target.result); }; // Entrega el texto ya leído.
+                    lector.onerror = function() { rechazar(new Error("No se pudo leer " + archivo.name)); }; // Avisa del error.
+                    lector.readAsText(archivo); // Inicia la lectura.
+                });
+            }
+
+            // Carga un PNG y devuelve una Promise con la Image lista.
+            function cargarImagenArchivo(archivo) {
+                return new Promise(function(resolver, rechazar) {
+                    const url = URL.createObjectURL(archivo); // Dirección temporal del PNG.
+                    const imagen = new Image(); // Imagen en memoria.
+                    imagen.onload = function() {
+                        URL.revokeObjectURL(url); // Libera la dirección temporal.
+                        if (imagen.naturalWidth * imagen.naturalHeight > limitePixeles()) { // Demasiados píxeles para el móvil.
+                            rechazar(new Error("Imagen omitida: supera " + limitePixeles() + " píxeles.")); // Se omite este par.
+                            return; // No se acepta.
+                        }
+                        resolver(imagen); // Ya decodificada y dentro del límite.
+                    };
+                    imagen.onerror = function() { URL.revokeObjectURL(url); rechazar(new Error("No se pudo abrir " + archivo.name)); }; // Fallo.
+                    imagen.src = url; // Empieza la carga.
+                });
+            }
+
+            // TEMA: ASTC -> canvas (solo lectura/decodificación, sin re-empaquetar)
+            // Esto existe para que un mod con .astc pueda optimizarse; la salida final será PNG normal.
+            let decoderAstc = null; // Decodificador WebGL compartido; se crea una sola vez.
+
+            function leerCabeceraAstc(buffer) {
+                const vista = new DataView(buffer); // Vista para leer números.
+                if (vista.byteLength < 16) { throw new Error("ASTC inválido: cabecera muy corta."); }
+                const firma = [0x13, 0xAB, 0xA1, 0x5C]; // 0x5CA1AB13 en little endian.
+                for (let i = 0; i < 4; i++) {
+                    if (vista.getUint8(i) !== firma[i]) { throw new Error("No es un archivo ASTC."); }
+                }
+                const anchoBloque = vista.getUint8(4); // Ancho del bloque.
+                const altoBloque = vista.getUint8(5); // Alto del bloque.
+                const profundidad = vista.getUint8(6); // Z; debe ser 1.
+                const ancho = vista.getUint8(7) + (vista.getUint8(8) << 8) + (vista.getUint8(9) << 16); // 24 bits.
+                const alto = vista.getUint8(10) + (vista.getUint8(11) << 8) + (vista.getUint8(12) << 16); // 24 bits.
+                if (profundidad !== 1 || !ancho || !alto || !anchoBloque || !altoBloque) {
+                    throw new Error("ASTC con dimensiones no válidas.");
+                }
+                return { ancho: ancho, alto: alto, anchoBloque: anchoBloque, altoBloque: altoBloque };
+            }
+
+            function obtenerDecoderAstc() {
+                if (decoderAstc) { return decoderAstc; } // Reutiliza si ya existe.
+                const lienzo = document.createElement("canvas"); // Canvas fuera de pantalla.
+                const gl = lienzo.getContext("webgl2") || lienzo.getContext("webgl"); // WebGL.
+                if (!gl) { throw new Error("Tu navegador no tiene WebGL para leer ASTC."); }
+                const ext = gl.getExtension("WEBGL_compressed_texture_astc"); // Formatos ASTC soportados.
+                if (!ext) { throw new Error("Este dispositivo no soporta texturas ASTC."); }
+                const mapa = {}; // Bloque -> constante interna de WebGL.
+                // Mapa mínimo de tamaños comunes; evita depender de nombres de perfil.
+                const formatos = {
+                    "4x4": ext.COMPRESSED_RGBA_ASTC_4x4_KHR, "5x4": ext.COMPRESSED_RGBA_ASTC_5x4_KHR,
+                    "5x5": ext.COMPRESSED_RGBA_ASTC_5x5_KHR, "6x5": ext.COMPRESSED_RGBA_ASTC_6x5_KHR,
+                    "6x6": ext.COMPRESSED_RGBA_ASTC_6x6_KHR, "8x5": ext.COMPRESSED_RGBA_ASTC_8x5_KHR,
+                    "8x6": ext.COMPRESSED_RGBA_ASTC_8x6_KHR, "8x8": ext.COMPRESSED_RGBA_ASTC_8x8_KHR,
+                    "10x5": ext.COMPRESSED_RGBA_ASTC_10x5_KHR, "10x6": ext.COMPRESSED_RGBA_ASTC_10x6_KHR,
+                    "10x8": ext.COMPRESSED_RGBA_ASTC_10x8_KHR, "10x10": ext.COMPRESSED_RGBA_ASTC_10x10_KHR,
+                    "12x10": ext.COMPRESSED_RGBA_ASTC_12x10_KHR, "12x12": ext.COMPRESSED_RGBA_ASTC_12x12_KHR
+                };
+                Object.keys(formatos).forEach(function(clave) { if (formatos[clave]) { mapa[clave] = formatos[clave]; } });
+                decoderAstc = { gl: gl, lienzo: lienzo, mapa: mapa };
+                return decoderAstc;
+            }
+
+            async function decodificarAstc(archivo) {
+                const buffer = await archivo.arrayBuffer(); // Lee bytes.
+                const cabecera = leerCabeceraAstc(buffer); // Valida cabecera.
+                if (cabecera.ancho * cabecera.alto > limitePixeles()) {
+                    throw new Error("ASTC omitido: supera " + limitePixeles() + " píxeles.");
+                }
+                const bloquesX = Math.ceil(cabecera.ancho / cabecera.anchoBloque); // Bloques horizontales.
+                const bloquesY = Math.ceil(cabecera.alto / cabecera.altoBloque); // Bloques verticales.
+                const bytesEsperados = bloquesX * bloquesY * 16; // Cada bloque ASTC ocupa 16 bytes.
+                const datos = new Uint8Array(buffer, 16); // Datos comprimidos tras la cabecera.
+                if (datos.byteLength < bytesEsperados) {
+                    throw new Error("ASTC incompleto: faltan datos de textura."); // Mensaje claro, sin intentar subir.
+                }
+                const dec = obtenerDecoderAstc(); // Prepara WebGL.
+                const clave = cabecera.anchoBloque + "x" + cabecera.altoBloque; // Tamaño de bloque.
+                const formato = dec.mapa[clave]; // Formato WebGL para ese bloque.
+                if (!formato) { throw new Error("Bloque ASTC no soportado: " + clave + "."); }
+                const gl = dec.gl;
+                const lienzo = dec.lienzo;
+                lienzo.width = cabecera.ancho; // Tamaño real.
+                lienzo.height = cabecera.alto;
+                gl.viewport(0, 0, cabecera.ancho, cabecera.alto);
+                const texturaAstc = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, texturaAstc);
+                gl.compressedTexImage2D(gl.TEXTURE_2D, 0, formato, cabecera.ancho, cabecera.alto, 0, datos);
+                // Dibuja la textura a un framebuffer y la lee a píxeles.
+                const fb = gl.createFramebuffer();
+                gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texturaAstc, 0);
+                const pixeles = new Uint8Array(cabecera.ancho * cabecera.alto * 4);
+                gl.readPixels(0, 0, cabecera.ancho, cabecera.alto, gl.RGBA, gl.UNSIGNED_BYTE, pixeles);
+                gl.deleteTexture(texturaAstc);
+                gl.deleteFramebuffer(fb);
+                // readPixels sale invertido en Y; lo volcamos a un canvas 2D.
+                const salida = document.createElement("canvas");
+                salida.width = cabecera.ancho; salida.height = cabecera.alto;
+                const ctx = salida.getContext("2d");
+                const imagenDatos = ctx.createImageData(cabecera.ancho, cabecera.alto);
+                for (let y = 0; y < cabecera.alto; y++) {
+                    const origen = (cabecera.alto - 1 - y) * cabecera.ancho * 4; // Fila invertida.
+                    const destino = y * cabecera.ancho * 4;
+                    imagenDatos.data.set(pixeles.subarray(origen, origen + cabecera.ancho * 4), destino);
+                }
+                ctx.putImageData(imagenDatos, 0, 0);
+                return salida; // Canvas usable como "imagen" para drawImage.
+            }
+
+            // Carga PNG o ASTC y devuelve algo dibujable en canvas (Image o canvas).
+            async function cargarImagenAtlas(archivo) {
+                if (/\\.astc$/i.test(archivo.name)) { // ASTC: solo si la opción está activa.
+                    return await decodificarAstc(archivo); // Canvas decodificado.
+                }
+                return await cargarImagenArchivo(archivo); // PNG normal.
+            }
+
+            // Parsea el XML de un atlas del mod sin dibujar nada en pantalla.
+            function parsearAtlasMod(textoXml) {
+                const parser = new DOMParser(); // Convierte texto a XML.
+                const documento = parser.parseFromString(textoXml, "application/xml"); // Documento XML.
+                if (documento.querySelector("parsererror")) { // Comprueba errores de sintaxis.
+                    throw new Error("XML inválido."); // Lanza el error.
+                }
+
+                const atlas = documento.querySelector("TextureAtlas"); // Nodo principal.
+                if (!atlas) { // Si no existe, no es un atlas.
+                    throw new Error("Sin <TextureAtlas>."); // Lanza el error.
+                }
+
+                const cuadros = {}; // Tabla local: animación -> frames.
+                const nombres = []; // Lista local de animaciones.
+                const laRuta = atlas.getAttribute("imagePath") || "atlas.png"; // Nombre del PNG original.
+
+                atlas.querySelectorAll("SubTexture").forEach(function(sub) { // Recorre cada frame del XML.
+                    const nombre = sub.getAttribute("name"); // Nombre del frame.
+                    const x = Number(sub.getAttribute("x")); // Coordenada X.
+                    const y = Number(sub.getAttribute("y")); // Coordenada Y.
+                    const w = Number(sub.getAttribute("width")); // Ancho.
+                    const h = Number(sub.getAttribute("height")); // Alto.
+                    if (!nombre || Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(w) || Number.isNaN(h)) { // Datos incompletos.
+                        return; // Ignora este frame.
+                    }
+
+                    const anim = nombre.replace(/\\d+$/, ""); // Quita números: idle0000 -> idle.
+                    if (!cuadros[anim]) { // Primera vez que aparece esta animación.
+                        cuadros[anim] = []; // Crea su lista.
+                        nombres.push(anim); // La agrega a la lista local.
+                    }
+                    cuadros[anim].push({ nombre: nombre, x: x, y: y, w: w, h: h, activo: true }); // Frame activo.
+                });
+
+                if (nombres.length === 0) { // No había frames válidos.
+                    throw new Error("Sin <SubTexture> válidos."); // Lanza el error.
+                }
+
+                return { rutaImagenAtlas: laRuta, cuadrosPorAnimacion: cuadros, nombresAnimaciones: nombres }; // Tabla aparte.
+            }
+
+            // Resumen: es el mismo parser del atlas individual, pero devuelve datos en vez de dibujar.
+            // Funciona así para no crear miniaturas ni canvas visibles: ahorra recursos en mods grandes.
+
+            // Aplica el nivel a un atlas del mod usando la misma idea de repartir índices.
+            function aplicarOptimizacionA(datos, nivel, minimo) {
+                const resumen = []; // Resumen por animación.
+
+                datos.nombresAnimaciones.forEach(function(nombre) { // Recorre las animaciones de este atlas.
+                    const frames = datos.cuadrosPorAnimacion[nombre]; // Sus frames propios.
+                    const cuantos = cantidadFramesOptimizados(frames.length, nivel, minimo); // Misma regla + suelo.
+                    const indicesGuardados = []; // Posiciones que se conservan.
+
+                    if (cuantos <= 1) { // Si queda uno, el primero.
+                        indicesGuardados.push(0);
+                    } else { // Si quedan varios, los reparte.
+                        for (let k = 0; k < cuantos; k++) { // Cada frame que se deja.
+                            indicesGuardados.push(Math.round(k * (frames.length - 1) / (cuantos - 1))); // Reparto parejo.
+                        }
+                    }
+
+                    frames.forEach(function(cuadro, indice) { // Marca activos/desactivados.
+                        cuadro.activo = indicesGuardados.includes(indice); // Solo los elegidos siguen activos.
+                    });
+
+                    resumen.push(nombre + ": " + cuantos + "/" + frames.length); // Guarda el resultado.
+                });
+
+                return resumen; // Devuelve el texto para mostrar.
+            }
+
+            function nombreImagenLigeraDe(ruta) {
+                const base = ruta.split(/[\\\\/]/).pop() || "atlas.png"; // Solo el nombre del archivo.
+                return base; // Sin sufijo: mantiene el nombre original.
+            }
+
+            // Genera el PNG y el XML optimizado de un atlas del mod en un canvas fuera de pantalla.
+            function generarAtlasLigeroDeMod(datos) {
+                const nombre = nombreImagenLigeraDe(datos.rutaImagenAtlas).replace(/\\.[^.]+$/, "") + ".png"; // Base original + .png.
+                return generarAtlasLigeroDe(datos, nombre); // Reutiliza el generador con ese nombre.
+            }
+
+            // Resumen: usa el mismo empaquetado del atlas individual; la salida siempre es PNG.
+            // Funciona porque el navegador puede dibujar y guardar PNG sin convertir a otros formatos.
+            // Está aquí porque el modo mod debe ahorrar recursos y no mezclar sprites de distintos atlas.
+
+            // Descarga genérica reutilizable para el modo mod.
+            function guardarDescarga(blob, nombre) {
+                const url = URL.createObjectURL(blob); // Dirección temporal del archivo.
+                const enlace = document.createElement("a"); // Enlace falso.
+                enlace.href = url; // Apunta al archivo.
+                enlace.download = nombre; // Nombre al guardar.
+                enlace.click(); // Inicia la descarga.
+                URL.revokeObjectURL(url); // Libera la dirección.
+            }
+
+            function descargarAtlasMod(par, tipo) {
+                if (!par.atlasLigero) { return; } // Seguridad si aún no se aplicó el nivel.
+
+                if (tipo === "png") { // Botón PNG de esta fila.
+                    const fuente = obtenerCanvasComprimido(par.atlasLigero.canvas); // Comprime si la opción está activa.
+                    fuente.toBlob(function(blob) { // Canvas -> PNG.
+                        guardarDescarga(blob, par.atlasLigero.nombre); // Descarga con nombre original.
+                    }, "image/png"); // Tipo MIME.
+                } else { // Botón XML de esta fila.
+                    const blob = new Blob([par.atlasLigero.xml], { type: "application/xml" }); // XML como archivo.
+                    const nombreXml = par.atlasLigero.nombre.replace(/\\.png$/i, ".xml"); // Mismo nombre, .xml.
+                    guardarDescarga(blob, nombreXml); // Descarga el XML.
+                }
+            }
+
+            // Dibuja una lista compacta: nombre, peso en MB y X para descartar, sin imágenes.
+            function renderizarListaMod() {
+                listaMod.innerHTML = ""; // Limpia la lista anterior.
+
+                modPares.forEach(function(par) { // Cada par XML + PNG, ya ordenado por peso.
+                    const fila = document.createElement("div"); // Fila de este atlas.
+                    fila.className = "fila-mod" + (par.descartado ? " descartada" : ""); // Apagada si está descartada.
+
+                    const nombre = document.createElement("span"); // Texto del nombre.
+                    nombre.textContent = par.nombre + "  (" + (par.rutaImagenAtlas || "") + ")"; // Nombre + imagePath.
+
+                    const peso = document.createElement("span"); // Peso de los dos archivos.
+                    peso.className = "peso-mod"; // Estilo de peso.
+                    peso.textContent = (par.pesoBytes / 1024 / 1024).toFixed(2) + " MB"; // MB con dos decimales.
+
+                    const botonPng = document.createElement("button"); // Botón PNG de esta fila.
+                    botonPng.textContent = "PNG"; // Etiqueta corta.
+                    botonPng.disabled = true; // Se activa al aplicar el nivel.
+                    botonPng.addEventListener("click", function() { descargarAtlasMod(par, "png"); }); // Llama a la descarga.
+
+                    const botonXml = document.createElement("button"); // Botón XML de esta fila.
+                    botonXml.textContent = "XML"; // Etiqueta corta.
+                    botonXml.disabled = true; // Se activa al aplicar el nivel.
+                    botonXml.addEventListener("click", function() { descargarAtlasMod(par, "xml"); }); // Llama a la descarga.
+
+                    const botonX = document.createElement("button"); // X para descartar o recuperar.
+                    botonX.textContent = par.descartado ? "+" : "X"; // + vuelve a incluirlo.
+                    botonX.title = "Quitar este atlas de la optimización y del ZIP"; // Ayuda al pasar el ratón.
+                    botonX.className = "btn-descartar"; // Estilo rojo.
+                    botonX.addEventListener("click", function() { // Cambia el estado del par.
+                        par.descartado = !par.descartado; // Alterna entre descartado e incluido.
+                        if (par.descartado) { // Si se descarta, limpia su resultado.
+                            par.atlasLigero = null; // Ya no se descarga.
+                        }
+                        renderizarListaMod(); // Redibuja para mostrar el cambio.
+                    });
+
+                    par.botones = { png: botonPng, xml: botonXml }; // Guarda referencias para habilitarlos luego.
+
+                    fila.appendChild(nombre); // Mete el nombre.
+                    fila.appendChild(peso); // Mete el peso.
+                    fila.appendChild(botonPng); // Mete el botón PNG.
+                    fila.appendChild(botonXml); // Mete el botón XML.
+                    fila.appendChild(botonX); // Mete la X.
+                    listaMod.appendChild(fila); // Agrega la fila a la lista.
+                });
+            }
+
+            // Busca pares XML + PNG (y ASTC si está activado) y recuerda TODAS las carpetas/archivos.
+            async function procesarMod(archivos) {
+                const listaArchivos = Array.from(archivos); // Convierte la FileList en array.
+                const porRuta = {}; // Tabla: ruta en minúsculas -> { xml, png, baseOriginal }.
+
+                carpetasMod = new Set(); // Limpia las carpetas de una selección anterior.
+                archivosMod = listaArchivos.slice(); // Guarda todos los archivos originales para el ZIP.
+
+                if (listaArchivos.length > 0) { // Si se eligió una carpeta.
+                    nombreMod = (listaArchivos[0].webkitRelativePath || listaArchivos[0].name)
+                        .replace(/\\\\/g, "/").split("/")[0] || "Mod"; // Toma solo "ModTest".
+                }
+
+                listaArchivos.forEach(function(archivo) { // Recorre TODOS los archivos del mod
+                    const ruta = archivo.webkitRelativePath || archivo.name; // Ruta relativa.
+
+                    const partes = ruta.replace(/\\\\/g, "/").split("/"); // ModTest/Imagenes/Personajes/archivo.png.
+                    partes.pop(); // Quita el archivo; quedan las carpetas.
+                    let acumulada = ""; // Ruta que vamos armando.
+                    partes.forEach(function(parte) { // Por cada nivel de carpeta.
+                        acumulada = acumulada ? acumulada + "/" + parte : parte; // "ModTest", luego "ModTest/Imagenes".
+                        carpetasMod.add(acumulada); // Guarda la carpeta, incluida la raíz.
+                    });
+
+                    const baseOriginal = ruta.replace(/\\.[^.]+$/, ""); // Ruta sin extensión, con mayúsculas.
+                    const llave = baseOriginal.toLowerCase(); // Clave en minúsculas para comparar.
+                    if (!porRuta[llave]) { // Primera vez que aparece esta ruta.
+                        porRuta[llave] = { baseOriginal: baseOriginal, xml: null, imagen: null }; // Guarda la ruta original.
+                    }
+                    if (/\\.xml$/i.test(ruta)) { // Es XML.
+                        porRuta[llave].xml = archivo; // Guarda el XML.
+                    }
+                    if (/\\.png$/i.test(ruta)) { // PNG normal.
+                        porRuta[llave].imagen = archivo; // Guarda la imagen del atlas.
+                    }
+                    if (chkAstc.checked && /\\.astc$/i.test(ruta)) { // ASTC solo si la compatibilidad está activa.
+                        if (!porRuta[llave].imagen || !/\\.png$/i.test(porRuta[llave].imagen.name)) { // Prefiere PNG si existe.
+                            porRuta[llave].imagen = archivo; // Usa ASTC como imagen del par.
+                        }
+                    }
+                });
+
+                modPares = Object.keys(porRuta) // Toma todas las rutas encontradas.
+                    .filter(function(llave) { // Solo las que tienen ambos archivos.
+                        return porRuta[llave].xml && porRuta[llave].imagen; // XML + imagen con mismo nombre y carpeta.
+                    })
+                    .map(function(llave) { // Convierte cada par en un objeto de trabajo.
+                        const xmlArchivo = porRuta[llave].xml; // XML de este par.
+                        const imagenArchivo = porRuta[llave].imagen; // Imagen de este par.
+                        const esAstc = /\\.astc$/i.test(imagenArchivo.name); // Marca si viene de ASTC.
+                        return {
+                            nombre: porRuta[llave].baseOriginal.split(/[\\\\/]/).pop(), // Nombre base sin extensión.
+                            rutaRelativa: porRuta[llave].baseOriginal, // Ruta completa dentro del mod.
+                            xmlArchivo: xmlArchivo, // Archivo XML.
+                            imagenArchivo: imagenArchivo, // Archivo de imagen (PNG o ASTC).
+                            esAstc: esAstc, // Se usará para decodificar y para nombrar salida.
+                            pesoBytes: xmlArchivo.size + imagenArchivo.size, // Peso de los dos archivos juntos.
+                            descartado: false, // Empieza activo; la X lo marca para omitir.
+                            atlasLigero: null, // Aquí se guardará su versión optimizada.
+                            botones: null // Aquí se guardarán sus botones de descarga.
+                        };
+                    })
+                    .sort(function(a, b) { // Ordena de MENOS peso a MÁS peso.
+                        return a.pesoBytes - b.pesoBytes; // Primero los baratos de procesar.
+                    });
+
+                listaMod.innerHTML = ""; // Limpia la lista mientras se cargan.
+                btnAplicarMod.disabled = true; // No se puede aplicar todavía.
+
+                if (modPares.length === 0) { // No encontró pares.
+                    estadoMod.textContent = "No se encontró ningún par XML + PNG" + (chkAstc.checked ? "/ASTC" : "") + " con el mismo nombre."; // Avisa.
+                    return; // Termina.
+                }
+
+                estadoMod.textContent = "Preparando " + modPares.length + " atlas(es)..."; // Muestra progreso.
+
+                const validos = []; // Solo los pares que se pudieron leer.
+                const noLeidos = []; // Pares que fallaron: se muestran con + para recuperarlos.
+                const omitidos = []; // Nombres de pares que se saltaron por peso o error.
+                for (const par of modPares) { // Recorre cada par (uno por uno, para no saturar).
+                    try { // Si un atlas falla, no detiene a los demás.
+                        const motivoXml = motivoInseguro(par.xmlArchivo, limiteXmlBytes(), "XML"); // Revisa XML antes de leer.
+                        const limiteImg = par.esAstc ? limitePngBytes() : limitePngBytes(); // Usa límite PNG como tope de archivo.
+                        const etiquetaImg = par.esAstc ? "ASTC" : "PNG"; // Etiqueta para el aviso.
+                        const motivoImagen = motivoInseguro(par.imagenArchivo, limiteImg, etiquetaImg); // Revisa imagen antes de decodificar.
+                        if (motivoXml || motivoImagen) { // Alguno supera el límite.
+                            throw new Error(motivoXml || motivoImagen); // Se omite este par, siguen los demás.
+                        }
+
+                        par.xmlTexto = await leerTexto(par.xmlArchivo); // Lee el XML del par.
+                        const datos = parsearAtlasMod(par.xmlTexto); // Lo convierte en datos.
+                        par.textura = await cargarImagenAtlas(par.imagenArchivo); // Image/canvas listo (PNG o ASTC).
+                        par.rutaImagenAtlas = datos.rutaImagenAtlas; // Copia imagePath.
+                        par.cuadrosPorAnimacion = datos.cuadrosPorAnimacion; // Copia sus frames.
+                        par.nombresAnimaciones = datos.nombresAnimaciones; // Copia sus animaciones.
+                        validos.push(par); // Pasa a la lista válida.
+                    } catch (error) { // Algo salió mal en este par.
+                        par.error = error.message; // Guarda el motivo.
+                        par.descartado = true; // Se marca para que aparezca con + y puedas decidir.
+                        par.rutaImagenAtlas = par.rutaImagenAtlas || ""; // Evita "undefined" en la fila.
+                        noLeidos.push(par); // Se conserva en la lista, pero sin datos de imagen.
+                        omitidos.push(par.nombre + ": " + error.message); // Deja constancia del salto.
+                    }
+                }
+
+                modPares = validos.concat(noLeidos); // Mantiene los fallidos en la lista (con +), sin datos cargados.
+
+                if (modPares.length === 0) { // Ninguno sirvió.
+                    estadoMod.textContent = "No se pudieron preparar atlas válidos."; // Avisa.
+                    return; // Termina.
+                }
+
+                renderizarListaMod(); // Crea la lista compacta (sin miniaturas).
+                btnAplicarMod.disabled = false; // Ya se puede aplicar el nivel.
+                const activosIniciales = modPares.filter(function(p) { return !p.descartado; }).length; // Listos para optimizar.
+                estadoMod.textContent = modPares.length + " atlas(es) encontrados (" + activosIniciales +
+                    " activos, ordenados por peso). Usa la X para quitar los que no quieras optimizar." +
+                    (omitidos.length ? " Omitidos " + omitidos.length + ": " + omitidos.join(" | ") : ""); // Estado final con avisos.
+            }
+
+            // Devuelve el control al navegador un frame; evita que la página se congele.
+            function respirar() {
+                return new Promise(function(resolver) {
+                    requestAnimationFrame(function() { resolver(); }); // Espera al siguiente repintado.
+                });
+            }
+
+            async function aplicarOptimizacionMod() {
+                const nivel = selectorNivel.value; // Usa la MISMA lista de niveles de arriba.
+                const minimo = Number(selectorMinimo.value); // Y el mismo suelo de sprites.
+
+                btnAplicarMod.disabled = true; // Evita clics dobles mientras trabaja.
+                btnZipMod.disabled = true; // Evita descargar a medias.
+
+                const omitidos = []; // Atlas que se saltan al generar por exceder límites.
+                const activos = modPares.filter(function(p) { return !p.descartado; }); // Solo los elegidos.
+                const total = activos.length; // Total para el progreso.
+
+                for (let i = 0; i < total; i++) { // Un par por vuelta, no todos de golpe.
+                    const par = activos[i]; // Atlas que se está optimizando ahora.
+
+                    try { // Un atlas pesado no debe detener a los demás.
+                        if (!par.textura) { // Si se recuperó con + y aún no tiene datos.
+                            par.xmlTexto = await leerTexto(par.xmlArchivo); // Lee su XML ahora.
+                            const datos = parsearAtlasMod(par.xmlTexto); // Lo convierte en datos.
+                            par.textura = await cargarImagenAtlas(par.imagenArchivo); // PNG o ASTC decodificado a canvas/imagen.
+                            par.rutaImagenAtlas = datos.rutaImagenAtlas; // Copia imagePath.
+                            par.cuadrosPorAnimacion = datos.cuadrosPorAnimacion; // Copia sus frames.
+                            par.nombresAnimaciones = datos.nombresAnimaciones; // Copia sus animaciones.
+                        }
+
+                        aplicarOptimizacionA(par, nivel, minimo); // Aplica nivel + mínimo a este atlas.
+                        par.atlasLigero = generarAtlasLigeroDeMod(par); // Genera su PNG + XML optimizados.
+                    } catch (error) { // El generador avisa si el canvas sería demasiado grande.
+                        par.atlasLigero = null; // No hay resultado para este par.
+                        par.descartado = true; // Lo marca con + para que lo retires o lo reintentes.
+                        omitidos.push(par.nombre + ": " + error.message); // Guarda el motivo del salto.
+                    }
+
+                    if (par.botones) { // Si la fila ya tiene botones.
+                        par.botones.png.disabled = !par.atlasLigero; // Habilita PNG si hay resultado.
+                        par.botones.xml.disabled = !par.atlasLigero; // Habilita XML si hay resultado.
+                    }
+
+                    estadoMod.textContent = "Optimizando " + (i + 1) + " / " + total + "..."; // Progreso visible.
+                    await respirar(); // Deja respirar al navegador antes del siguiente par.
+                }
+
+                if (omitidos.length) { renderizarListaMod(); } // Refresca las filas marcadas con +.
+
+                btnAplicarMod.disabled = false; // Ya se puede volver a aplicar.
+                btnZipMod.disabled = false; // Ya se puede descargar el ZIP.
+                estadoMod.textContent = "Nivel " + nivel + " + mínimo " + minimo + " aplicado a " + (total - omitidos.length) +
+                    " atlas(es). El ZIP ya está listo." +
+                    (omitidos.length ? " Omitidos " + omitidos.length + ": " + omitidos.join(" | ") : ""); // Resumen con avisos.
+            }
+
+            // Resumen: procesa un atlas por frame y muestra avance; por eso aguanta mods de 150+ pares.
+            // Funciona porque los await liberan el hilo entre pares y el navegador puede repintar y responder.
+
+            // Resumen: cada atlas guarda sus propios frames y su propio atlasLigero; nunca se juntan.
+            // Funciona en modo 'async' para leer uno por uno y no colapsar el navegador con mods grandes.
+
+            /* ======= TEMA: ESCRITOR DE ZIP ======= */
+
+            // Convierte un canvas en bytes PNG usando una Promise.
+            function canvasABytes(lienzo) {
+                const fuente = obtenerCanvasComprimido(lienzo); // Aplica compresión de paleta si está activada.
+                return new Promise(function(resolver, rechazar) {
+                    fuente.toBlob(function(blob) { // Pide el PNG en memoria.
+                        if (!blob) { // Si falla.
+                            rechazar(new Error("No se pudo crear el PNG.")); // Avisa.
+                            return; // Sale.
+                        }
+                        blob.arrayBuffer().then(resolver).catch(rechazar); // Convierte Blob a ArrayBuffer.
+                    }, "image/png"); // Formato.
+                });
+            }
+
+            // Calcula el CRC32 de un archivo; el ZIP lo usa para detectar cambios.
+            function crc32(bytes) {
+                if (!tablaCrc) { // La tabla se crea una sola vez.
+                    tablaCrc = new Uint32Array(256); // 256 valores posibles de un byte.
+                    for (let n = 0; n < 256; n++) { // Por cada byte posible.
+                        let c = n; // Valor temporal.
+                        for (let k = 0; k < 8; k++) { // 8 bits.
+                            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); // Polinomio CRC32.
+                        }
+                        tablaCrc[n] = c >>> 0; // Guarda sin signo.
+                    }
+                }
+
+                let crc = 0xFFFFFFFF; // Valor inicial.
+                for (let i = 0; i < bytes.length; i++) { // Recorre cada byte del archivo.
+                    crc = tablaCrc[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8); // Actualiza el CRC.
+                }
+                return (crc ^ 0xFFFFFFFF) >>> 0; // Devuelve el CRC final.
+            }
+
+            // Construye un ZIP sin compresión (los PNG ya vienen comprimidos).
+            function crearZip(entradas) {
+                const partes = []; // Cabeceras locales + datos de cada entrada.
+                const central = []; // Cabeceras del directorio central.
+                let offset = 0; // Posición actual dentro del ZIP.
+
+                entradas.forEach(function(entrada) { // Cada entrada es { nombre, bytes }.
+                    const nombreBytes = new TextEncoder().encode(entrada.nombre); // Nombre en UTF-8.
+                    const esCarpeta = entrada.nombre.endsWith("/"); // Las carpetas terminan en barra.
+                    const crc = crc32(entrada.bytes); // CRC del contenido (0 si está vacío).
+                    const tam = entrada.bytes.length; // Tamaño (0 en carpetas).
+
+                    const local = new Uint8Array(30 + nombreBytes.length); // Cabecera local + nombre.
+                    const vl = new DataView(local.buffer); // Vista para escribir números.
+                    vl.setUint32(0, 0x04034b50, true); // Firma de cabecera local.
+                    vl.setUint16(4, 20, true); // Versión necesaria.
+                    vl.setUint16(6, 0x0800, true); // Bit UTF-8 encendido.
+                    vl.setUint16(8, 0, true); // Método 0 = guardar sin comprimir.
+                    vl.setUint16(10, 0, true); // Hora fija.
+                    vl.setUint16(12, 0x0021, true); // Fecha fija 1980-01-01.
+                    vl.setUint32(14, crc, true); // CRC32.
+                    vl.setUint32(18, tam, true); // Tamaño comprimido.
+                    vl.setUint32(22, tam, true); // Tamaño original.
+                    vl.setUint16(26, nombreBytes.length, true); // Largo del nombre.
+                    vl.setUint16(28, 0, true); // Sin campo extra.
+                    local.set(nombreBytes, 30); // Escribe el nombre.
+
+                    partes.push(local, entrada.bytes); // Cabecera + contenido.
+
+                    const cen = new Uint8Array(46 + nombreBytes.length); // Cabecera central + nombre.
+                    const vc = new DataView(cen.buffer); // Vista para escribir números.
+                    vc.setUint32(0, 0x02014b50, true); // Firma central.
+                    vc.setUint16(4, 20, true); // Versión que crea.
+                    vc.setUint16(6, 20, true); // Versión necesaria.
+                    vc.setUint16(8, 0x0800, true); // UTF-8.
+                    vc.setUint16(10, 0, true); // Sin compresión.
+                    vc.setUint16(12, 0, true); // Hora.
+                    vc.setUint16(14, 0x0021, true); // Fecha.
+                    vc.setUint32(16, crc, true); // CRC.
+                    vc.setUint32(20, tam, true); // Tamaño comprimido.
+                    vc.setUint32(24, tam, true); // Tamaño original.
+                    vc.setUint16(28, nombreBytes.length, true); // Largo del nombre.
+                    vc.setUint16(30, 0, true); // Extra.
+                    vc.setUint16(32, 0, true); // Comentario.
+                    vc.setUint16(34, 0, true); // Disco inicial.
+                    vc.setUint16(36, 0, true); // Atributos internos.
+                    vc.setUint32(38, esCarpeta ? 0x00100010 : 0, true); // Atributo de directorio si aplica.
+                    vc.setUint32(42, offset, true); // Dónde empieza su cabecera local.
+                    cen.set(nombreBytes, 46); // Escribe el nombre.
+
+                    central.push(cen); // Guarda la cabecera central.
+                    offset += local.length + entrada.bytes.length; // Avanza la posición.
+                });
+
+                const tamCentral = central.reduce(function(s, c) { return s + c.length; }, 0); // Tamaño del directorio.
+
+                const fin = new Uint8Array(22); // Registro final del ZIP.
+                const vf = new DataView(fin.buffer); // Vista para escribir números.
+                vf.setUint32(0, 0x06054b50, true); // Firma final.
+                vf.setUint16(4, 0, true); // Disco actual.
+                vf.setUint16(6, 0, true); // Disco del directorio.
+                vf.setUint16(8, entradas.length, true); // Archivos en este disco.
+                vf.setUint16(10, entradas.length, true); // Archivos totales.
+                vf.setUint32(12, tamCentral, true); // Tamaño del directorio central.
+                vf.setUint32(16, offset, true); // Inicio del directorio central.
+                vf.setUint16(20, 0, true); // Sin comentario.
+
+                return new Blob([...partes, ...central, fin], { type: "application/zip" }); // ZIP completo.
+            }
+
+            // Junta todo y descarga el mod optimizado como ZIP.
+            async function descargarZipMod() {
+                if (modPares.length === 0) { // Aún no se eligió carpeta o no hay pares.
+                    estadoMod.textContent = "Primero selecciona la carpeta del mod y aplica un nivel."; // Aviso claro.
+                    return; // Sale.
+                }
+
+                const hayOptimizados = modPares.some(function(p) { // Comprueba si ya se aplicó el nivel.
+                    return p.atlasLigero && p.atlasLigero.cantidad > 0; // Debe haber al menos un sprite activo.
+                });
+
+                if (!hayOptimizados) { // Todavía no se aplicó el nivel.
+                    estadoMod.textContent = "Primero pulsa 'Aplicar nivel a todo el mod'."; // Aviso claro.
+                    return; // Sale.
+                }
+
+                estadoMod.textContent = "Creando ZIP..."; // Avisa del proceso.
+
+                const entradas = []; // Array de { nombre, bytes } para el ZIP.
+                const rutasEscritas = new Set(); // Evita duplicados al mezclar originales y optimizados.
+
+                carpetasMod.forEach(function(carpeta) { // Primero metemos TODAS las carpetas originales.
+                    entradas.push({ nombre: carpeta + "/", bytes: new Uint8Array(0) }); // Entrada de directorio vacío.
+                });
+
+                const reemplazos = new Map(); // ruta original (minúsculas) -> { nombreZip, bytes } optimizado.
+
+                for (const par of modPares) { // Recorre cada atlas optimizado.
+                    if (par.descartado) { // El usuario lo quitó con la X.
+                        continue; // No se mete en el ZIP.
+                    }
+                    if (!par.atlasLigero || par.atlasLigero.cantidad === 0) { // Sin sprites activos.
+                        continue; // No se mete en el ZIP.
+                    }
+
+                    let imagenBytes; // Bytes del PNG final.
+                    try { // canvasABytes convierte el canvas a PNG.
+                        imagenBytes = new Uint8Array(await canvasABytes(par.atlasLigero.canvas)); // PNG en bytes.
+                    } catch (error) { // No se pudo convertir: se omite sin romper el ZIP.
+                        continue; // No mete este par.
+                    }
+
+                    const xmlBytes = new TextEncoder().encode(par.atlasLigero.xml); // XML en bytes.
+                    const rutaConRaiz = par.rutaRelativa; // Incluye "ModTest/...".
+
+                    // El resultado siempre se guarda como PNG (incluso si la entrada era ASTC).
+                    const rutaPng = rutaConRaiz + ".png";
+                    const rutaXml = rutaConRaiz + ".xml";
+                    reemplazos.set((par.rutaRelativa + (par.esAstc ? ".astc" : ".png")).toLowerCase(), { nombre: rutaPng, bytes: imagenBytes }); // Reemplaza la imagen original.
+                    reemplazos.set((par.rutaRelativa + ".xml").toLowerCase(), { nombre: rutaXml, bytes: xmlBytes }); // Reemplaza el XML original.
+                }
+
+                if (chkConservar.checked) { // Opción: conservar todo lo no modificado.
+                    for (const archivo of archivosMod) { // Recorre cada archivo original del mod.
+                        const ruta = (archivo.webkitRelativePath || archivo.name).replace(/\\\\/g, "/"); // Ruta dentro del mod.
+                        const llave = ruta.toLowerCase(); // Clave para comparar.
+                        if (reemplazos.has(llave)) { // Este archivo fue optimizado/reemplazado.
+                            const reemplazo = reemplazos.get(llave); // Usa la versión optimizada.
+                            if (!rutasEscritas.has(reemplazo.nombre.toLowerCase())) {
+                                entradas.push({ nombre: reemplazo.nombre, bytes: reemplazo.bytes }); // Mete el optimizado.
+                                rutasEscritas.add(reemplazo.nombre.toLowerCase());
+                            }
+                            reemplazos.delete(llave); // Marca como ya incluido.
+                            continue; // No copies el original.
+                        }
+                        if (!rutasEscritas.has(llave)) { // Archivo no modificado: se conserva tal cual.
+                            const bytes = new Uint8Array(await archivo.arrayBuffer()); // Bytes originales.
+                            entradas.push({ nombre: ruta, bytes: bytes }); // Se agrega al ZIP.
+                            rutasEscritas.add(llave);
+                        }
+                    }
+                }
+
+                // Agrega cualquier optimizado que no haya sido emparejado arriba (por seguridad).
+                reemplazos.forEach(function(valor) {
+                    if (!rutasEscritas.has(valor.nombre.toLowerCase())) {
+                        entradas.push({ nombre: valor.nombre, bytes: valor.bytes });
+                        rutasEscritas.add(valor.nombre.toLowerCase());
+                    }
+                });
+
+                const zip = crearZip(entradas); // Construye el archivo ZIP.
+                guardarDescarga(zip, nombreMod + "_optimizado.zip"); // Descarga el ZIP.
+                estadoMod.textContent = "ZIP listo: " + nombreMod + "_optimizado.zip (estructura original conservada" +
+                    (chkConservar.checked ? ", archivos no modificados incluidos" : "") + ")."; // Resumen.
+            }
+
+            // Resumen: se crean entradas de carpeta para TODAS las originales y luego los sprites optimizados.
+            // Funciona porque al extraer y pegar "ModTest" sobre el mod, los archivos se reemplazan sin borrar los demás.
+
+            /* ======= FIN TEMA: ESCRITOR DE ZIP ======= */
+
+            inputXml.addEventListener("change", function(evento) {
+                const archivo = evento.target.files[0];
+                if (!archivo) {
+                    return;
+                }
+
+                const motivo = motivoInseguro(archivo, limiteXmlBytes(), "XML"); // Revisa tamaño antes de leer.
+                if (motivo) { // Demasiado pesado.
+                    estado.textContent = motivo + " Archivo omitido."; // Aviso en vez de colgar.
+                    return; // No se lee.
+                }
+
+                const lector = new FileReader();
+                lector.onload = function(e) {
+                    contenidoXml.textContent = e.target.result;
+                    try {
+                        procesarXml(e.target.result);
+                    } catch (error) {
+                        estado.textContent = error.message;
+                    }
+                };
+                lector.readAsText(archivo);
+            });
+
+            inputImagen.addEventListener("change", function(evento) {
+                const archivo = evento.target.files[0];
+                if (!archivo) {
+                    return;
+                }
+
+                if (!archivo.type.startsWith("image/")) { // Solo imágenes; cualquier otro formato se rechaza.
+                    estado.textContent = "Ese archivo no es una imagen.";
+                    return;
+                }
+
+                const motivo = motivoInseguro(archivo, limitePngBytes(), "PNG"); // Revisa tamaño antes de decodificar.
+                if (motivo) { // Demasiado pesado.
+                    estado.textContent = motivo + " Archivo omitido."; // Aviso en vez de colgar.
+                    return; // No se abre.
+                }
+
+                cargarImagen(archivo);
+            });
+
+            selectorAnimacion.addEventListener("change", function(evento) {
+                animacionActual = evento.target.value;
+                iniciarAnimacion();
+            });
+
+            velocidad.addEventListener("change", iniciarAnimacion);
+
+            btnAplicarNivel.addEventListener("click", aplicarOptimizacion); // Aplica el nivel elegido a todas las animaciones.
+            btnPng.addEventListener("click", descargarPng); // Botón 1: guarda el PNG con nombre original.
+            btnXml.addEventListener("click", descargarXml); // Botón 2: guarda el XML con nombre original.
+
+            btnSeleccionarMod.addEventListener("click", function() { inputMod.click(); }); // El botón de la izquierda abre la carpeta.
+            inputMod.addEventListener("change", function(evento) { // Cuando se elige la carpeta.
+                procesarMod(evento.target.files); // Busca los pares XML + PNG.
+                inputMod.value = ""; // Permite volver a elegir la misma carpeta otra vez.
+            });
+            btnAplicarMod.addEventListener("click", aplicarOptimizacionMod); // Aplica el nivel a todo el mod.
+            btnZipMod.addEventListener("click", descargarZipMod); // Descarga el mod optimizado completo en ZIP.
+
+            // Pequeña función final: el aviso de Ajustes cuenta cuántos límites siguen activos.
+            function actualizarAvisoAjustes() {
+                const activos = Object.keys(ajustes).filter(function(clave) { // Recorre los cinco límites.
+                    return ajustes[clave].casilla.checked; // Cuenta solo los marcados.
+                }).length;
+                document.getElementById("estado-ajustes").textContent =
+                    activos + " de 5 límites activos. Desmarca uno para desactivarlo; los cambios se aplican al instante.";
+            }
+
+            document.getElementById("ajustes").addEventListener("change", actualizarAvisoAjustes); // Cualquier cambio.
+            actualizarAvisoAjustes(); // Aviso inicial al cargar la página.
+
+            // Compatibilidad ASTC depende de "Conservar archivos no modificados".
+            chkConservar.addEventListener("change", function() {
+                chkAstc.disabled = !chkConservar.checked; // Solo se puede activar si se conservan los no modificados.
+                if (!chkConservar.checked) { chkAstc.checked = false; } // Al apagar conservar, también se apaga ASTC.
+                estadoMod.textContent = chkAstc.checked
+                    ? "Compatibilidad ASTC activa: los .astc se convertirán a PNG optimizado."
+                    : "Ajustes del mod actualizados."; // Aviso corto.
+            });
+            chkAstc.addEventListener("change", function() {
+                estadoMod.textContent = chkAstc.checked
+                    ? "Compatibilidad ASTC activa: vuelve a seleccionar la carpeta para detectar pares .astc."
+                    : "Compatibilidad ASTC desactivada."; // Pide re-escanear para aplicar.
+            });
+        </script>
+    </body>
+    </html>
