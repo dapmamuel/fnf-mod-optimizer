@@ -443,7 +443,7 @@
                         return;
                     }
 
-                    const nombreAnimacion = nombre.replace(/\\d+$/, "");
+                    const nombreAnimacion = nombre.replace(/\d+$/, "");
                     if (!cuadrosPorAnimacion[nombreAnimacion]) {
                         cuadrosPorAnimacion[nombreAnimacion] = [];
                         nombresAnimaciones.push(nombreAnimacion);
@@ -673,7 +673,7 @@
 
             // TEMA: nombre y construcción del atlas optimizado (conserva el nombre original)
             function nombreImagenLigera() {
-                const base = rutaImagenAtlas.split(/[\\\\/]/).pop() || "atlas.png"; // Quita carpetas del imagePath.
+                const base = rutaImagenAtlas.split(/[\\/]/).pop() || "atlas.png"; // Quita carpetas del imagePath.
                 return base; // Sin sufijo: mantiene el nombre original para reemplazar.
             }
 
@@ -736,7 +736,7 @@
                     documento.documentElement.appendChild(sub); // Agrega el frame.
                 });
 
-                const xml = '<?xml version="1.0" encoding="utf-8"?>\\n' + // Cabecera; \\n es salto de línea en JS.
+                const xml = '<?xml version="1.0" encoding="utf-8"?>\n' + // Cabecera; \\n es salto de línea en JS.
                             new XMLSerializer().serializeToString(documento); // Texto final.
 
                 return { canvas: lienzo, xml: xml, nombre: nombrePng, cantidad: activos.length }; // Devuelve con nombre original.
@@ -895,7 +895,7 @@
                 const url = URL.createObjectURL(blob); // Dirección temporal del XML.
                 const enlace = document.createElement("a"); // Enlace falso para descargar.
                 enlace.href = url; // Apunta al XML temporal.
-                enlace.download = atlasLigero.nombre.replace(/\\.png$/i, ".xml"); // Mismo nombre, extensión .xml.
+                enlace.download = atlasLigero.nombre.replace(/\.png$/i, ".xml"); // Mismo nombre, extensión .xml.
                 enlace.click(); // Inicia la descarga.
                 URL.revokeObjectURL(url); // Libera la dirección temporal.
             }
@@ -1026,7 +1026,7 @@
 
             // Carga PNG o ASTC y devuelve algo dibujable en canvas (Image o canvas).
             async function cargarImagenAtlas(archivo) {
-                if (/\\.astc$/i.test(archivo.name)) { // ASTC: solo si la opción está activa.
+                if (/\.astc$/i.test(archivo.name)) { // ASTC: solo si la opción está activa.
                     return await decodificarAstc(archivo); // Canvas decodificado.
                 }
                 return await cargarImagenArchivo(archivo); // PNG normal.
@@ -1059,7 +1059,7 @@
                         return; // Ignora este frame.
                     }
 
-                    const anim = nombre.replace(/\\d+$/, ""); // Quita números: idle0000 -> idle.
+                    const anim = nombre.replace(/\d+$/, ""); // Quita números: idle0000 -> idle.
                     if (!cuadros[anim]) { // Primera vez que aparece esta animación.
                         cuadros[anim] = []; // Crea su lista.
                         nombres.push(anim); // La agrega a la lista local.
@@ -1105,13 +1105,13 @@
             }
 
             function nombreImagenLigeraDe(ruta) {
-                const base = ruta.split(/[\\\\/]/).pop() || "atlas.png"; // Solo el nombre del archivo.
+                const base = ruta.split(/[\\/]/).pop() || "atlas.png"; // Solo el nombre del archivo.
                 return base; // Sin sufijo: mantiene el nombre original.
             }
 
             // Genera el PNG y el XML optimizado de un atlas del mod en un canvas fuera de pantalla.
             function generarAtlasLigeroDeMod(datos) {
-                const nombre = nombreImagenLigeraDe(datos.rutaImagenAtlas).replace(/\\.[^.]+$/, "") + ".png"; // Base original + .png.
+                const nombre = nombreImagenLigeraDe(datos.rutaImagenAtlas).replace(/\.[^.]+$/, "") + ".png"; // Base original + .png.
                 return generarAtlasLigeroDe(datos, nombre); // Reutiliza el generador con ese nombre.
             }
 
@@ -1139,7 +1139,7 @@
                     }, "image/png"); // Tipo MIME.
                 } else { // Botón XML de esta fila.
                     const blob = new Blob([par.atlasLigero.xml], { type: "application/xml" }); // XML como archivo.
-                    const nombreXml = par.atlasLigero.nombre.replace(/\\.png$/i, ".xml"); // Mismo nombre, .xml.
+                    const nombreXml = par.atlasLigero.nombre.replace(/\.png$/i, ".xml"); // Mismo nombre, .xml.
                     guardarDescarga(blob, nombreXml); // Descarga el XML.
                 }
             }
@@ -1202,13 +1202,13 @@
 
                 if (listaArchivos.length > 0) { // Si se eligió una carpeta.
                     nombreMod = (listaArchivos[0].webkitRelativePath || listaArchivos[0].name)
-                        .replace(/\\\\/g, "/").split("/")[0] || "Mod"; // Toma solo "ModTest".
+                        .replace(/\\/g, "/").split("/")[0] || "Mod"; // Toma solo "ModTest".
                 }
 
                 listaArchivos.forEach(function(archivo) { // Recorre TODOS los archivos del mod
                     const ruta = archivo.webkitRelativePath || archivo.name; // Ruta relativa.
 
-                    const partes = ruta.replace(/\\\\/g, "/").split("/"); // ModTest/Imagenes/Personajes/archivo.png.
+                    const partes = ruta.replace(/\\/g, "/").split("/"); // ModTest/Imagenes/Personajes/archivo.png.
                     partes.pop(); // Quita el archivo; quedan las carpetas.
                     let acumulada = ""; // Ruta que vamos armando.
                     partes.forEach(function(parte) { // Por cada nivel de carpeta.
@@ -1216,19 +1216,19 @@
                         carpetasMod.add(acumulada); // Guarda la carpeta, incluida la raíz.
                     });
 
-                    const baseOriginal = ruta.replace(/\\.[^.]+$/, ""); // Ruta sin extensión, con mayúsculas.
+                    const baseOriginal = ruta.replace(/\.[^.]+$/, ""); // Ruta sin extensión, con mayúsculas.
                     const llave = baseOriginal.toLowerCase(); // Clave en minúsculas para comparar.
                     if (!porRuta[llave]) { // Primera vez que aparece esta ruta.
                         porRuta[llave] = { baseOriginal: baseOriginal, xml: null, imagen: null }; // Guarda la ruta original.
                     }
-                    if (/\\.xml$/i.test(ruta)) { // Es XML.
+                    if (/\.xml$/i.test(ruta)) { // Es XML.
                         porRuta[llave].xml = archivo; // Guarda el XML.
                     }
-                    if (/\\.png$/i.test(ruta)) { // PNG normal.
+                    if (/\.png$/i.test(ruta)) { // PNG normal.
                         porRuta[llave].imagen = archivo; // Guarda la imagen del atlas.
                     }
-                    if (chkAstc.checked && /\\.astc$/i.test(ruta)) { // ASTC solo si la compatibilidad está activa.
-                        if (!porRuta[llave].imagen || !/\\.png$/i.test(porRuta[llave].imagen.name)) { // Prefiere PNG si existe.
+                    if (chkAstc.checked && /\.astc$/i.test(ruta)) { // ASTC solo si la compatibilidad está activa.
+                        if (!porRuta[llave].imagen || !/\.png$/i.test(porRuta[llave].imagen.name)) { // Prefiere PNG si existe.
                             porRuta[llave].imagen = archivo; // Usa ASTC como imagen del par.
                         }
                     }
@@ -1241,9 +1241,9 @@
                     .map(function(llave) { // Convierte cada par en un objeto de trabajo.
                         const xmlArchivo = porRuta[llave].xml; // XML de este par.
                         const imagenArchivo = porRuta[llave].imagen; // Imagen de este par.
-                        const esAstc = /\\.astc$/i.test(imagenArchivo.name); // Marca si viene de ASTC.
+                        const esAstc = /\.astc$/i.test(imagenArchivo.name); // Marca si viene de ASTC.
                         return {
-                            nombre: porRuta[llave].baseOriginal.split(/[\\\\/]/).pop(), // Nombre base sin extensión.
+                            nombre: porRuta[llave].baseOriginal.split(/[\\/]/).pop(), // Nombre base sin extensión.
                             rutaRelativa: porRuta[llave].baseOriginal, // Ruta completa dentro del mod.
                             xmlArchivo: xmlArchivo, // Archivo XML.
                             imagenArchivo: imagenArchivo, // Archivo de imagen (PNG o ASTC).
@@ -1535,7 +1535,7 @@
 
                 if (chkConservar.checked) { // Opción: conservar todo lo no modificado.
                     for (const archivo of archivosMod) { // Recorre cada archivo original del mod.
-                        const ruta = (archivo.webkitRelativePath || archivo.name).replace(/\\\\/g, "/"); // Ruta dentro del mod.
+                        const ruta = (archivo.webkitRelativePath || archivo.name).replace(/\\/g, "/"); // Ruta dentro del mod.
                         const llave = ruta.toLowerCase(); // Clave para comparar.
                         if (reemplazos.has(llave)) { // Este archivo fue optimizado/reemplazado.
                             const reemplazo = reemplazos.get(llave); // Usa la versión optimizada.
