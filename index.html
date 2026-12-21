@@ -569,7 +569,8 @@
 
             // TEMA: niveles de optimización automática + mínimo de sprites
             function esAnimacionIdle(nombre) {
-                return /idle/i.test(nombre); // Any animation whose name contains "idle" (case-insensitive).
+                // Detecta "idle" de forma explícita (Ejemplo_Idle0000, BF idle dance, IDLE, etc.).
+                return /(^|[^a-zA-Z])idle([^a-zA-Z]|$)/i.test(nombre);
             }
 
             function cantidadFramesOptimizados(total, nivel, minimo, nombreAnimacion, extraIdle) {
