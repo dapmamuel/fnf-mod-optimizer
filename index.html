@@ -237,14 +237,11 @@
                 <option value="Patata">Potato (75%)</option> <!-- Recorte máximo. -->
             </select>
 
-            <label for="minimo-sprites">Minimum sprites:</label> <!-- Never goes below this number if there are enough frames. -->
-            <select id="minimo-sprites"> <!-- Floor of frames per animation. -->
-                <option value="10">10</option> <!-- Keep at least 10. -->
-                <option value="7">7</option> <!-- Keep at least 7. -->
-                <option value="5">5</option> <!-- Keep at least 5. -->
-                <option value="3">3</option> <!-- Keep at least 3. -->
-                <option value="1" selected>1</option> <!-- No extra floor; allows going down to 1. -->
-            </select>
+            <label for="minimo-sprites">Minimum sprites:</label> <!-- Floor of frames per animation; type any number. -->
+            <input type="number" id="minimo-sprites" value="1" min="1" step="1"> <!-- Manual minimum. -->
+
+            <label for="extra-idle">Extra sprites in IDLE (optional):</label> <!-- Adds extra only to animations whose name contains "idle". -->
+            <input type="number" id="extra-idle" value="0" min="0" step="1"> <!-- 0 = no extra. -->
 
             <button id="btn-aplicar-nivel">Apply level</button> <!-- Aplica nivel + mínimo al atlas individual. -->
             <p id="estado-optimizacion">Choose the level and minimum, then press apply.</p> <!-- Resumen de lo que quedó. -->
@@ -376,7 +373,8 @@
             const estadoExportacion = document.getElementById("estado-exportacion"); // Mensaje de la zona de descarga.
 
             const selectorNivel = document.getElementById("nivel-optimizacion"); // Lista de niveles.
-            const selectorMinimo = document.getElementById("minimo-sprites"); // Lista del mínimo de sprites.
+            const selectorMinimo = document.getElementById("minimo-sprites"); // Minimum sprites (manual number).
+            const selectorExtraIdle = document.getElementById("extra-idle"); // Extra sprites added only for IDLE animations.
             const btnAplicarNivel = document.getElementById("btn-aplicar-nivel"); // Botón al lado de la lista.
             const estadoOptimizacion = document.getElementById("estado-optimizacion"); // Resumen del nivel aplicado.
 
@@ -570,7 +568,11 @@
             }
 
             // TEMA: niveles de optimización automática + mínimo de sprites
-            function cantidadFramesOptimizados(total, nivel, minimo) {
+            function esAnimacionIdle(nombre) {
+                return /idle/i.test(nombre); // Any animation whose name contains "idle" (case-insensitive).
+            }
+
+            function cantidadFramesOptimizados(total, nivel, minimo, nombreAnimacion, extraIdle) {
                 let calculado; // Frames resultantes antes de aplicar el suelo.
 
                 if (nivel === "Basico") {
@@ -584,20 +586,23 @@
                 }
 
                 calculado = Math.max(1, calculado); // Nunca permite 0 frames.
-                return Math.min(total, Math.max(minimo, calculado)); // Respeta el mínimo y no pasa del total.
+                const extra = (extraIdle > 0 && esAnimacionIdle(nombreAnimacion)) ? extraIdle : 0; // Extra only for IDLE.
+                const piso = Math.max(1, minimo) + extra; // Base minimum + optional IDLE extra.
+                return Math.min(total, Math.max(piso, calculado)); // Respeta el piso y no pasa del total.
             }
 
-            // Resumen: el nivel decide el recorte y el mínimo decide el suelo; el total es el límite.
-            // Funciona porque Math.max aplica el suelo y Math.min evita crear frames que no existen.
+            // Resumen: el nivel recorta, el mínimo pone el piso, y "extra IDLE" suma solo a animaciones IDLE.
+            // Funciona porque el piso efectivo se calcula por animación y se limita al total real de frames.
 
             function aplicarOptimizacion() {
                 const nivel = selectorNivel.value; // Lee el nivel elegido en la lista.
-                const minimo = Number(selectorMinimo.value); // Lee el suelo de sprites elegido.
+                const minimo = Math.max(1, Number(selectorMinimo.value) || 1); // Manual minimum (at least 1).
+                const extraIdle = Math.max(0, Number(selectorExtraIdle.value) || 0); // Optional extra only for IDLE.
                 let resumen = []; // Guarda cuántos frames quedaron por animación.
 
                 nombresAnimaciones.forEach(function(nombre) { // Recorre cada animación del XML.
                     const frames = cuadrosPorAnimacion[nombre]; // Todos sus frames originales.
-                    const cuantos = cantidadFramesOptimizados(frames.length, nivel, minimo); // Frames a conservar con suelo.
+                    const cuantos = cantidadFramesOptimizados(frames.length, nivel, minimo, nombre, extraIdle); // Frames to keep.
 
                     const indicesGuardados = []; // Posiciones que seguirán activas.
                     if (cuantos <= 1) { // Si solo queda uno, tomamos el primero.
@@ -619,7 +624,9 @@
                 renderizarMiniaturas(); // Actualiza la galería con los nuevos estados.
                 iniciarAnimacion(); // Reinicia la animación con los frames activos.
                 actualizarAtlasLigero(); // Recalcula el PNG y el XML que se descargarán.
-                estadoOptimizacion.textContent = "Level " + nivel + " + minimum " + minimo + " applied. " + resumen.join(" | "); // Show result.
+                estadoOptimizacion.textContent = "Level " + nivel + " + minimum " + minimo +
+                    (extraIdle > 0 ? " (+ " + extraIdle + " extra on IDLE)" : "") +
+                    " applied. " + resumen.join(" | "); // Show result.
             }
 
             // Resumen: elige cuántos frames quedan por animación y reparte los índices (0, 2, 4...).
@@ -1078,12 +1085,12 @@
             // Funciona así para no crear miniaturas ni canvas visibles: ahorra recursos en mods grandes.
 
             // Aplica el nivel a un atlas del mod usando la misma idea de repartir índices.
-            function aplicarOptimizacionA(datos, nivel, minimo) {
+            function aplicarOptimizacionA(datos, nivel, minimo, extraIdle) {
                 const resumen = []; // Resumen por animación.
 
                 datos.nombresAnimaciones.forEach(function(nombre) { // Recorre las animaciones de este atlas.
                     const frames = datos.cuadrosPorAnimacion[nombre]; // Sus frames propios.
-                    const cuantos = cantidadFramesOptimizados(frames.length, nivel, minimo); // Misma regla + suelo.
+                    const cuantos = cantidadFramesOptimizados(frames.length, nivel, minimo, nombre, extraIdle); // Misma regla + piso.
                     const indicesGuardados = []; // Posiciones que se conservan.
 
                     if (cuantos <= 1) { // Si queda uno, el primero.
@@ -1321,7 +1328,8 @@
 
             async function aplicarOptimizacionMod() {
                 const nivel = selectorNivel.value; // Usa la MISMA lista de niveles de arriba.
-                const minimo = Number(selectorMinimo.value); // Y el mismo suelo de sprites.
+                const minimo = Math.max(1, Number(selectorMinimo.value) || 1); // Manual minimum (at least 1).
+                const extraIdle = Math.max(0, Number(selectorExtraIdle.value) || 0); // Optional extra only for IDLE.
 
                 btnAplicarMod.disabled = true; // Evita clics dobles mientras trabaja.
                 btnZipMod.disabled = true; // Evita descargar a medias.
@@ -1343,7 +1351,7 @@
                             par.nombresAnimaciones = datos.nombresAnimaciones; // Copia sus animaciones.
                         }
 
-                        aplicarOptimizacionA(par, nivel, minimo); // Aplica nivel + mínimo a este atlas.
+                        aplicarOptimizacionA(par, nivel, minimo, extraIdle); // Aplica nivel + mínimo (+ extra IDLE) a este atlas.
                         par.atlasLigero = generarAtlasLigeroDeMod(par); // Genera su PNG + XML optimizados.
                     } catch (error) { // El generador avisa si el canvas sería too large.
                         par.atlasLigero = null; // No hay resultado para este par.
@@ -1364,7 +1372,9 @@
 
                 btnAplicarMod.disabled = false; // Ya se puede volver a aplicar.
                 btnZipMod.disabled = false; // Ya se puede descargar el ZIP.
-                estadoMod.textContent = "Level " + nivel + " + minimum " + minimo + " applied to " + (total - omitidos.length) +
+                estadoMod.textContent = "Level " + nivel + " + minimum " + minimo +
+                    (extraIdle > 0 ? " (+ " + extraIdle + " extra on IDLE)" : "") +
+                    " applied to " + (total - omitidos.length) +
                     " atlas(es). The ZIP is ready." +
                     (omitidos.length ? " Skipped " + omitidos.length + ": " + omitidos.join(" | ") : ""); // Summary with warnings.
             }
